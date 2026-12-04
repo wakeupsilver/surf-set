@@ -464,8 +464,8 @@ function drawRug(t, k) {
 // DJ duo behind the decks
 let plat = 0, lastT = 0;
 const DJS = [
-  { idx: 0, x: 140, sh: 464, jacket: '#565b66', hi: '#a3a9b4', phones: false, side: -1, deckX: 112, mixX: 184, phase: 0, lift: 0 },
-  { idx: 1, x: 262, sh: 452, jacket: '#1d1715', hi: '#56463c', phones: true, side: 1, deckX: 288, mixX: 216, phase: 1.7, lift: 0 },
+  { idx: 0, x: 140, sh: 464, outfit: 'dress', phones: 'none', side: -1, deckX: 112, mixX: 184, phase: 0, lift: 0 },
+  { idx: 1, x: 262, sh: 452, outfit: 'graphic', phones: 'neck', side: 1, deckX: 288, mixX: 216, phase: 1.7, lift: 0 },
 ];
 const SKIN = '#7b4a33', HAIR = '#120b0a';
 function limb(x1, y1, x2, y2, x3, y3, col, w) {
@@ -486,16 +486,32 @@ function drawDJ(o, t) {
   ctx.quadraticCurveTo(x - 46 + hs, sh + 52, x - 30 + hs, sh + 84); ctx.lineTo(x + 30 + hs, sh + 84);
   ctx.quadraticCurveTo(x + 46 + hs, sh + 52, x + 34 + hs, sh + 20); ctx.quadraticCurveTo(x + 44, hy + 20, x + 20, hy - 18);
   ctx.closePath(); ctx.fill();
-  // jacket
-  ctx.fillStyle = o.jacket; ctx.beginPath();
-  ctx.moveTo(x - 50, sh + 8); ctx.quadraticCurveTo(x, sh - 10, x + 50, sh + 8); ctx.lineTo(x + 54, sh + 130); ctx.lineTo(x - 54, sh + 130); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#0b0b0b'; ctx.beginPath(); ctx.moveTo(x - 18, sh - 2); ctx.lineTo(x, sh + 64); ctx.lineTo(x + 18, sh - 2); ctx.fill();
-  ctx.fillStyle = SKIN; ctx.beginPath(); ctx.moveTo(x - 12, sh - 4); ctx.lineTo(x, sh + 26); ctx.lineTo(x + 12, sh - 4); ctx.fill();
-  ctx.strokeStyle = o.hi; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(x - 18, sh - 2); ctx.lineTo(x - 30, sh + 72); ctx.moveTo(x + 18, sh - 2); ctx.lineTo(x + 30, sh + 72);
-  ctx.moveTo(x - 46, sh + 10); ctx.lineTo(x - 28, sh + 4); ctx.moveTo(x + 46, sh + 10); ctx.lineTo(x + 28, sh + 4); ctx.stroke();
-  // necklace
-  ctx.strokeStyle = '#e8c25a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, sh - 6, 13, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+  // bare shoulders, then today's outfit
+  ctx.fillStyle = SKIN; ctx.beginPath(); ctx.moveTo(x - 46, sh + 10); ctx.quadraticCurveTo(x, sh - 8, x + 46, sh + 10);
+  ctx.lineTo(x + 44, sh + 62); ctx.lineTo(x - 44, sh + 62); ctx.closePath(); ctx.fill();
+  const BLK = '#0d0b0e';
+  if (o.outfit === 'dress') {
+    // long black halter dress, deep V
+    ctx.fillStyle = BLK; ctx.beginPath();
+    ctx.moveTo(x - 10, sh - 8); ctx.lineTo(x - 33, sh + 42); ctx.lineTo(x - 42, sh + 130); ctx.lineTo(x + 42, sh + 130); ctx.lineTo(x + 33, sh + 42);
+    ctx.lineTo(x + 10, sh - 8); ctx.lineTo(x + 4, sh - 8); ctx.lineTo(x, sh + 50); ctx.lineTo(x - 4, sh - 8); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = BLK; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x - 9, sh - 6); ctx.lineTo(x - 6, sh - 18); ctx.moveTo(x + 9, sh - 6); ctx.lineTo(x + 6, sh - 18); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.09)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 24, sh + 50); ctx.quadraticCurveTo(x - 30, sh + 90, x - 26, sh + 128); ctx.stroke();
+  } else {
+    // black halter top with a bold blue graphic print
+    ctx.fillStyle = BLK; ctx.beginPath();
+    ctx.moveTo(x - 12, sh - 8); ctx.lineTo(x - 36, sh + 40); ctx.lineTo(x - 42, sh + 130); ctx.lineTo(x + 42, sh + 130); ctx.lineTo(x + 36, sh + 40);
+    ctx.lineTo(x + 12, sh - 8); ctx.lineTo(x + 5, sh - 8); ctx.lineTo(x, sh + 30); ctx.lineTo(x - 5, sh - 8); ctx.closePath(); ctx.fill();
+    const blue = `rgba(70,100,255,${0.8 + beat * 0.2})`;
+    ctx.fillStyle = blue; ctx.font = '900 18px Impact,sans-serif'; ctx.textAlign = 'center';
+    ctx.save(); ctx.translate(x - 4, sh + 56); ctx.rotate(-.12); ctx.fillText('PA', 0, 0); ctx.restore();
+    ctx.beginPath(); ctx.arc(x - 15, sh + 80, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = BLK; ctx.beginPath(); ctx.arc(x - 15, sh + 80, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = blue; ctx.fillRect(x + 2, sh + 68, 24, 6);
+    ctx.beginPath(); ctx.moveTo(x + 6, sh + 92); ctx.lineTo(x + 30, sh + 84); ctx.lineTo(x + 22, sh + 108); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x - 30, sh + 100); ctx.quadraticCurveTo(x - 10, sh + 92, x - 4, sh + 112); ctx.lineTo(x - 26, sh + 114); ctx.fill();
+    ctx.textAlign = 'start';
+  }
   // neck + head
   ctx.fillStyle = SKIN; ctx.fillRect(x - 7, hy + 14, 14, 20);
   ctx.beginPath(); ctx.ellipse(x, hy, 19, 23, 0, 0, Math.PI * 2); ctx.fill();
@@ -511,25 +527,23 @@ function drawDJ(o, t) {
   ctx.fillStyle = '#ffffffcc'; ctx.fillRect(x - 4, hy + 10.5, 8, 1.5 + bands.mid);
   ctx.strokeStyle = '#e8c25a'; ctx.lineWidth = 1.6;
   ctx.beginPath(); ctx.arc(x - 20, hy + 9, 4.5, 0, Math.PI * 2); ctx.moveTo(x + 24.5, hy + 9); ctx.arc(x + 20, hy + 9, 4.5, 0, Math.PI * 2); ctx.stroke();
-  // headphones: on the head, or round the neck
-  if (o.phones) {
-    ctx.strokeStyle = '#c9b48a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, hy - 2, 25, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
-    ctx.fillStyle = '#1a1a1a'; ctx.beginPath(); ctx.ellipse(x - 23, hy + 2, 7, 10, 0, 0, Math.PI * 2); ctx.ellipse(x + 23, hy + 2, 7, 10, 0, 0, Math.PI * 2); ctx.fill();
-  } else {
-    ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, sh - 2, 18, Math.PI * .05, Math.PI * .95); ctx.stroke();
-    ctx.fillStyle = '#1a1a1a'; ctx.beginPath(); ctx.ellipse(x - 18, sh + 2, 6, 8, 0, 0, Math.PI * 2); ctx.ellipse(x + 18, sh + 2, 6, 8, 0, 0, Math.PI * 2); ctx.fill();
+  // headphones: big pale-blue cans round the neck (one twin), none for the other
+  if (o.phones === 'neck') {
+    ctx.strokeStyle = '#2a2f38'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, sh - 6, 20, Math.PI * .05, Math.PI * .95); ctx.stroke();
+    [-1, 1].forEach(d => { ctx.fillStyle = '#9db7cf'; ctx.beginPath(); ctx.ellipse(x + d * 18, sh + 6, 10, 12, d * .3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#5d7893'; ctx.beginPath(); ctx.ellipse(x + d * 18, sh + 6, 5, 7, d * .3, 0, Math.PI * 2); ctx.fill(); });
   }
   // deck arm: hand rides the platter, scratching on the hats
   const sx = x + o.side * 44, sy = sh + 18;
   const pa = plat * (o.side) + Math.sin(t * 13) * bands.high * 1.2;
   const hx1 = o.deckX + Math.cos(pa) * 16, hy1 = 566 + Math.sin(pa) * 5;
-  limb(sx, sy, x + o.side * 64, sh + 72, hx1, hy1 - 4, o.jacket, 16);
+  limb(sx, sy, x + o.side * 64, sh + 72, hx1, hy1 - 4, SKIN, 13);
   ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(hx1, hy1 - 4, 7, 0, Math.PI * 2); ctx.fill();
   // other arm: on the mixer, or thrown up when it's her turn to hype
   const sx2 = x - o.side * 44, L = o.lift;
   const fx = lerp(o.mixX + Math.sin(t * 4 + o.phase) * bands.mid * 8, x - o.side * 46, L), fy = lerp(558, hy - 80, L);
   const ex = lerp(x - o.side * 30, x - o.side * 62, L), ey = lerp(sh + 78, sh - 20, L);
-  limb(sx2, sy, ex, ey, fx, fy, o.jacket, 16);
+  limb(sx2, sy, ex, ey, fx, fy, SKIN, 13);
   ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(fx, fy, 7, 0, Math.PI * 2); ctx.fill();
   if (L > .3) { ctx.fillRect(fx - 2 - o.side * 2, fy - 16, 4, 12); }
 }
