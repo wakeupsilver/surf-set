@@ -88,7 +88,7 @@ const maxes = { bass: .02, low: .02, mid: .02, high: .02, air: .02, vol: .02 };
 const ranges = { bass: [30, 140], low: [140, 400], mid: [400, 2000], high: [2000, 6000], air: [6000, 14000] };
 let bassAvg = 0, beat = 0, lastBeat = 0, beatCount = 0, palette = 0, palMix = 0;
 
-let micSrc = null, loopBuf = null, loopNode = null, loopGain = null, musicOn = false, rendering = null;
+let hpF = null, lpF = null, micSrc = null, loopBuf = null, loopNode = null, loopGain = null, musicOn = false, rendering = null;
 function ensureAudio() {
   if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
   if (!an) { an = actx.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.6; freq = new Uint8Array(an.frequencyBinCount); }
@@ -185,7 +185,10 @@ async function musicStart() {
   if (micSrc) try { micSrc.disconnect(); } catch (_) {}
   loopGain = actx.createGain(); loopGain.gain.value = .9;
   loopNode = actx.createBufferSource(); loopNode.buffer = loopBuf; loopNode.loop = true; loopNode.loopStart = 0; loopNode.loopEnd = Math.min(LOOP_LEN, loopBuf.duration);
-  loopNode.connect(loopGain); loopGain.connect(actx.destination); loopGain.connect(an);
+  // DJ filter on the loop: high-pass then low-pass, both steered by the slide-up/down gesture
+  hpF = actx.createBiquadFilter(); hpF.type = 'highpass'; hpF.frequency.value = 20; hpF.Q.value = 2.5;
+  lpF = actx.createBiquadFilter(); lpF.type = 'lowpass'; lpF.frequency.value = 20000; lpF.Q.value = 2.5;
+  loopNode.connect(hpF); hpF.connect(lpF); lpF.connect(loopGain); loopGain.connect(actx.destination); loopGain.connect(an);
   loopNode.start(); musicOn = true; mode = 'mic'; starting = false;
   loopBtn.textContent = '♪ LOOP ON · TAP FOR ROOM'; loopBtn.classList.add('on');
 }
@@ -831,9 +834,14 @@ function gestureTick() {
   if (!P.size) { filt *= 0.9; zoom += (1 - zoom) * .12; xf *= 0.97; }
   boards.forEach(b => { if (!(G.mode === 'grab' && G.b === b)) { b.ox = (b.ox || 0) * .85; b.oy = (b.oy || 0) * .85; } });
   speed = 1 + build * 1.5 + filt * 0.5;
-  // the filter bends what the visuals "hear"
-  if (filt > 0) { bands.bass *= 1 - filt * .7; bands.low *= 1 - filt * .4; bands.high = Math.min(1, bands.high + filt * .4); }
-  if (filt < 0) { const f = -filt; bands.high *= 1 - f * .8; bands.mid *= 1 - f * .5; bands.bass = Math.min(1, bands.bass + f * .3); }
+  if (musicOn && hpF) {
+    const now = actx.currentTime;
+    hpF.frequency.setTargetAtTime(filt > 0 ? 20 * Math.pow(160, filt) : 20, now, .03);
+    lpF.frequency.setTargetAtTime(filt < 0 ? 20000 * Math.pow(1 / 70, -filt) : 20000, now, .03);
+  }
+  // the filter bends what the visuals "hear" (the loop is already really filtered, so only for the room mic / demo)
+  if (!musicOn && filt > 0) { bands.bass *= 1 - filt * .7; bands.low *= 1 - filt * .4; bands.high = Math.min(1, bands.high + filt * .4); }
+  if (!musicOn && filt < 0) { const f = -filt; bands.high *= 1 - f * .8; bands.mid *= 1 - f * .5; bands.bass = Math.min(1, bands.bass + f * .3); }
   laserAng *= 0.96; dropFlash *= 0.92; G.labelT = Math.max(0, G.labelT - .012);
 }
 function drawTouch(t) {
