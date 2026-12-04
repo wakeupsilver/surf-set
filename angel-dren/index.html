@@ -24,12 +24,12 @@
 <canvas id="c"></canvas>
 <div id="start">
   <h1>ANGEL <span>+ DREN</span></h1>
-  <p>TWINS FROM THE BRONX ON THE DECKS.<br>THE STAGE ON YOUR SCREEN DANCES TO THE ROOM.<br>TAP ANYTHING. DRAG TO PAINT.<br>your mic listens. nothing is recorded or sent.</p>
+  <p>TWINS FROM THE BRONX ON THE DECKS.<br>THE STAGE ON YOUR SCREEN DANCES TO THE ROOM.<br>TAP ANYTHING. HOLD TO BUILD, LET GO TO DROP.<br>SLIDE TO FILTER &amp; CROSSFADE. SCRATCH THE DECKS.<br>your mic listens. nothing is recorded or sent.</p>
   <button id="go">PLUG IN ⚡</button>
   <button id="demo" class="alt">No mic? Play demo beat (silent)</button>
   <div id="msg"></div>
 </div>
-<div id="foot">unofficial fan visualizer · tap the twins, boards, sign or decks · drag to paint · tap fast to hype</div>
+<div id="foot">unofficial fan visualizer · tap · hold &amp; let go · slide ↕ filter · slide ↔ crossfade · scratch the decks · grab a board's nose · pinch</div>
 <script>
 (() => {
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
@@ -133,7 +133,7 @@ function drawBoard(b, t, k) {
   const rot = Math.sin(t * 1.3 + b.x) * 0.08 + (e - .2) * 0.35 * Math.sin(t * 6 + b.x) + beat * 0.15 * Math.sin(b.x);
   ctx.save();
   const sp = b.spin > 0 ? (1 - b.spin) : 0; b.spin = Math.max(0, b.spin - 0.025);
-  ctx.translate(b.x, b.y - b.hop + b.h / 2 - Math.sin(sp * Math.PI) * 60); ctx.rotate(rot + (1 - Math.pow(1 - sp, 3)) * Math.PI * 2 * (b.spin > 0 ? 1 : 0)); ctx.translate(0, -b.h / 2);
+  ctx.translate(b.x + (b.ox || 0), b.y + (b.oy || 0) - b.hop + b.h / 2 - Math.sin(sp * Math.PI) * 60); ctx.rotate(rot + (b.ox || 0) * 0.004 + (1 - Math.pow(1 - sp, 3)) * Math.PI * 2 * (b.spin > 0 ? (b.spinDir || 1) : 0)); ctx.translate(0, -b.h / 2);
   const sc = 1 + e * 0.05; ctx.scale(sc, sc);
   ctx.shadowColor = rgb(mixC(k, 'haze'), 0.9); ctx.shadowBlur = 10 + e * 40;
   boardPath(b.w, b.h); ctx.fillStyle = b.c1; ctx.fill();
@@ -416,8 +416,14 @@ function drawBooth(t, k) {
 function drawDJs(t, k) {
   const dt = Math.min(.05, t - lastT); lastT = t;
   plat += dt * (3.5 + bands.high * 5 - rewind * 40); rewind *= 0.95;
+  const fx = Math.abs(xf);
+  if (fx > 0.05) { const f = DJS[xf < 0 ? 0 : 1]; ctx.globalCompositeOperation = 'lighter';
+    beam(f.x, 90, 0, 520, 0.16, 'rgba(255,250,235,A)', fx * 0.45); ctx.globalCompositeOperation = 'source-over'; }
   DJS.forEach(o => drawDJ(o, t));
+  if (fx > 0.05) { const o = DJS[xf < 0 ? 1 : 0]; ctx.fillStyle = `rgba(0,0,0,${fx * 0.6})`; ctx.fillRect(o.x - 62, o.sh - 90, 124, 200); }
   drawBooth(t, k);
+  ctx.fillStyle = '#2a2a30'; ctx.fillRect(168, 578, 64, 5);
+  ctx.fillStyle = fx > .05 ? '#f2f0e6' : '#888'; ctx.fillRect(196 + xf * 28, 574, 8, 13);
 }
 
 function drawCrowd(t) {
@@ -448,7 +454,7 @@ function drawFloor(t, k) {
   laserBoost *= 0.97; const lb = Math.max(beat, laserBoost);
   if (lb > 0.4) {
     for (let i = 0; i < 9; i++) {
-      const a = Math.PI + (i - 4) * 0.16 + Math.sin(t * 2) * .2;
+      const a = Math.PI + (i - 4) * 0.16 + Math.sin(t * 2) * .2 - laserAng * .6;
       ctx.strokeStyle = i % 2 ? `rgba(182,255,46,${lb * .8})` : `rgba(199,125,255,${lb * .8})`; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(200, 712); ctx.lineTo(200 + Math.sin(a) * 700, 712 + Math.cos(a) * 700); ctx.stroke();
     }
@@ -537,29 +543,85 @@ function postFX(t) {
 
 // ---- touch: every part of the stage reacts differently ----
 const ripples = [], trail = [];
-let hype = 0, hypeFlash = 0, signFlash = 0, rewind = 0, laserBoost = 0, down = false;
+let hype = 0, hypeFlash = 0, signFlash = 0, rewind = 0, laserBoost = 0;
 const toV = e => [(e.clientX - ox) / s, (e.clientY - oy) / s];
 function burst(x, y, n, hue) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 3; flies.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, h: hue ?? Math.random() * 360 }); } }
+const P = new Map();
+const G = { mode: null, label: '', labelT: 0, b: null };
+let filt = 0, xf = 0, zoom = 1, zoomC = [200, 400], build = 0, speed = 1, lastTapT = 0, pinch0 = 1, laserAng = 0, dropFlash = 0;
+function targetAt(x, y) {
+  if (y > 536 && y < 650 && x > 40 && x < 360) return { kind: 'deck' };
+  const dj = DJS.find(o => Math.abs(x - o.x) < 48 && y > 370 && y < 540); if (dj) return { kind: 'dj', dj };
+  if (y > 155 && y < 210) return { kind: 'sign' };
+  const b = [...boards].reverse().find(b => Math.abs(x - b.x) < b.w / 2 && y > b.y - b.h / 2 && y < b.y - b.h * 0.12); if (b) return { kind: 'board', b };
+  return { kind: 'none' };
+}
+function say(txt) { G.label = txt; G.labelT = 1; }
 cv.addEventListener('pointerdown', e => {
-  down = true; const [x, y] = toV(e);
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  const [x, y] = toV(e);
+  P.set(e.pointerId, { x0: x, y0: y, x, y, t0: performance.now(), target: targetAt(x, y) });
+  if (P.size === 2) { const [a, b] = [...P.values()]; pinch0 = Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) / zoom; zoomC = [(a.x + b.x) / 2, (a.y + b.y) / 2]; G.mode = 'pinch'; build = 0; }
+  else if (P.size === 1) G.mode = null;
+});
+cv.addEventListener('pointermove', e => {
+  const p = P.get(e.pointerId); if (!p) return;
+  const [x, y] = toV(e); const dx = x - p.x, dy = y - p.y; p.x = x; p.y = y;
+  if (G.mode === 'pinch') { if (P.size < 2) return; const [a, b] = [...P.values()];
+    zoom = Math.max(.7, Math.min(2.4, Math.hypot(a.x - b.x, a.y - b.y) / pinch0)); say('ZOOM ' + zoom.toFixed(1) + '×'); return; }
+  if (!G.mode) {
+    const tx = x - p.x0, ty = y - p.y0; if (Math.hypot(tx, ty) < 14) return;
+    const k = p.target.kind;
+    G.mode = k === 'deck' ? 'scratch' : k === 'board' ? 'grab' : Math.abs(tx) > Math.abs(ty) ? 'xfade' : 'filter';
+    if (G.mode === 'grab') G.b = p.target.b;
+  }
+  if (G.mode === 'scratch') { plat += dx * 0.06; rewind = 0; laserBoost = Math.max(laserBoost, .8); laserAng = Math.max(-1, Math.min(1, (x - 200) / 160)); say('SCRATCH'); }
+  else if (G.mode === 'grab') { G.b.ox = x - p.x0; G.b.oy = y - p.y0; G.b.fv = dx; say('SURF IT'); }
+  else if (G.mode === 'xfade') { xf = Math.max(-1, Math.min(1, xf + dx / 110)); say(xf < -.2 ? '◀ LEFT TWIN' : xf > .2 ? 'RIGHT TWIN ▶' : 'CROSSFADE'); }
+  else if (G.mode === 'filter') { filt = Math.max(-1, Math.min(1, filt - dy / 150)); say(filt >= 0 ? 'HIGH-PASS ▲ ' + Math.round(filt * 100) + '%' : 'LOW-PASS ▼ ' + Math.round(-filt * 100) + '%'); }
+});
+function endPointer(e) {
+  const p = P.get(e.pointerId); if (!p) return; P.delete(e.pointerId);
+  if (G.mode === 'pinch') { if (!P.size) G.mode = null; return; }
+  const dur = performance.now() - p.t0;
+  if (G.mode === 'hold') { if (build > .2) drop(); }
+  else if (G.mode === 'grab' && G.b) { G.b.spin = 1; G.b.spinDir = Math.sign(G.b.fv || 1); burst(p.x, p.y, 16, 140); }
+  else if (!G.mode && dur < 400) tap(p.x, p.y, p.target);
+  build = 0;
+  if (!P.size) G.mode = null;
+}
+addEventListener('pointerup', endPointer); addEventListener('pointercancel', endPointer);
+function drop() { kal = 1; laserBoost = 1; beat = 1; dropFlash = 1; burst(200, 420, 90); say('DROP!'); }
+function tap(x, y, tg) {
   ripples.push({ x, y, r: 0, life: 1, h: (HUE + Math.random() * 120) % 360 });
   burst(x, y, 14);
   hype = Math.min(1, hype + 0.09);
-  if (y > 155 && y < 210) { signFlash = 1; }                                        // neon sign: rainbow chase
-  else if (y > 536 && y < 650 && x > 40 && x < 360) { rewind = 1; laserBoost = 1; }  // decks: rewind + laser show
-  else {
-    const dj = DJS.find(o => Math.abs(x - o.x) < 48 && y > 370 && y < 540);
-    if (dj) { dj.cheer = 1; burst(dj.x, dj.sh - 60, 30, 300); }                        // a twin: hands up
-    else {
-      const b = [...boards].reverse().find(b => Math.abs(x - b.x) < b.w / 2 && Math.abs(y - b.y) < b.h / 2);
-      if (b) { b.spin = 1; }                                                            // a board: 360 spin
-      else { palette ^= 1; }                                                            // anywhere else: flip the colours
+  const now = performance.now();
+  if (tg.kind === 'sign') { signFlash = 1; }
+  else if (tg.kind === 'deck') { rewind = 1; laserBoost = 1; say('REWIND!'); }
+  else if (tg.kind === 'dj') { tg.dj.cheer = 1; burst(tg.dj.x, tg.dj.sh - 60, 30, 300); }
+  else if (tg.kind === 'board') { tg.b.spin = 1; tg.b.spinDir = 1; }
+  else if (now - lastTapT < 320) { palette ^= 1; say('FLIP'); }
+  lastTapT = now;
+  if (hype >= 1) { hype = 0; hypeFlash = 1; kal = 1; laserBoost = 1; burst(200, 400, 80); }
+}
+function gestureTick() {
+  const now = performance.now();
+  if (P.size === 1 && (!G.mode || G.mode === 'hold')) {
+    const p = [...P.values()][0];
+    if (Math.hypot(p.x - p.x0, p.y - p.y0) < 14 && now - p.t0 > 450) {
+      G.mode = 'hold'; build = Math.min(1, (now - p.t0 - 450) / 2500);
+      say(build < 1 ? 'BUILDING… LET GO TO DROP' : 'LET GO!');
     }
   }
-  if (hype >= 1) { hype = 0; hypeFlash = 1; kal = 1; laserBoost = 1; burst(200, 400, 80); }
-});
-cv.addEventListener('pointermove', e => { if (!down) return; const [x, y] = toV(e); trail.push({ x, y, life: 1, h: (performance.now() / 8) % 360 }); if (trail.length > 120) trail.shift(); });
-addEventListener('pointerup', () => down = false); addEventListener('pointercancel', () => down = false);
+  if (!P.size) { filt *= 0.9; zoom += (1 - zoom) * .12; xf *= 0.97; }
+  boards.forEach(b => { if (!(G.mode === 'grab' && G.b === b)) { b.ox = (b.ox || 0) * .85; b.oy = (b.oy || 0) * .85; } });
+  speed = 1 + build * 1.5 + filt * 0.5;
+  // the filter bends what the visuals "hear"
+  if (filt > 0) { bands.bass *= 1 - filt * .7; bands.low *= 1 - filt * .4; bands.high = Math.min(1, bands.high + filt * .4); }
+  if (filt < 0) { const f = -filt; bands.high *= 1 - f * .8; bands.mid *= 1 - f * .5; bands.bass = Math.min(1, bands.bass + f * .3); }
+  laserAng *= 0.96; dropFlash *= 0.92; G.labelT = Math.max(0, G.labelT - .012);
+}
 function drawTouch(t) {
   ctx.globalCompositeOperation = 'lighter';
   for (let i = ripples.length - 1; i >= 0; i--) { const r = ripples[i]; r.r += 6; r.life -= .03;
@@ -567,15 +629,22 @@ function drawTouch(t) {
     ctx.strokeStyle = `hsla(${r.h},100%,65%,${r.life})`; ctx.lineWidth = 3 * r.life + 1;
     ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, 6.28); ctx.stroke();
     ctx.beginPath(); ctx.arc(r.x, r.y, r.r * .6, 0, 6.28); ctx.stroke(); }
-  // neon finger-painting
-  ctx.lineCap = 'round';
-  for (let i = 1; i < trail.length; i++) { const a = trail[i - 1], b = trail[i]; b.life -= .012;
-    if (b.life <= 0 || Math.hypot(a.x - b.x, a.y - b.y) > 60) continue;
-    ctx.strokeStyle = `hsla(${b.h},100%,60%,${b.life})`; ctx.lineWidth = 10 * b.life + 2; ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 14;
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
-  ctx.shadowBlur = 0;
-  while (trail.length && trail[0].life <= 0) trail.shift();
   ctx.globalCompositeOperation = 'source-over';
+  // filter colour: high-pass = icy and thin, low-pass = deep and murky
+  if (filt > 0.02) { ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = `rgba(160,240,255,${filt * .35})`; ctx.fillRect(-300, -300, 1000, 1400); }
+  if (filt < -0.02) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgba(20,70,90,${-filt * .75})`; ctx.fillRect(-300, -300, 1000, 1400); }
+  ctx.globalCompositeOperation = 'source-over';
+  if (build > 0) { ctx.fillStyle = `rgba(255,255,255,${build * build * .3})`; ctx.fillRect(-300, -300, 1000, 1400); }
+  if (dropFlash > 0.02) { ctx.fillStyle = `rgba(255,255,255,${dropFlash * .6})`; ctx.fillRect(-300, -300, 1000, 1400); }
+  // hold ring round the finger
+  if (G.mode === 'hold' && P.size) { const p = [...P.values()][0];
+    ctx.strokeStyle = `hsl(${(t * 300) % 360},100%,65%)`; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(p.x, p.y, 36 + build * 10, -Math.PI / 2, -Math.PI / 2 + build * Math.PI * 2); ctx.stroke(); }
+  // gesture label
+  if (G.labelT > 0.02) {
+    ctx.save(); ctx.globalAlpha = Math.min(1, G.labelT * 2); ctx.font = '900 24px Impact,sans-serif'; ctx.textAlign = 'center';
+    ctx.lineWidth = 5; ctx.strokeStyle = '#0b0b08'; ctx.fillStyle = '#f2f0e6';
+    ctx.strokeText(G.label, 200, 262); ctx.fillText(G.label, 200, 262); ctx.restore();
+  }
   // hype meter
   hype = Math.max(0, hype - 0.0025);
   if (hype > 0.02) {
@@ -594,9 +663,12 @@ function drawTouch(t) {
 }
 
 
+let simT = 0, lastMs = 0;
 function frame(ms) {
-  const t = ms / 1000;
+  const dms = Math.min(50, ms - (lastMs || ms)); lastMs = ms; simT += dms / 1000 * speed;
+  const t = simT;
   analyse(t);
+  gestureTick();
   palMix += ((palette ? 1 : 0) - palMix) * 0.04;
   HUE = 150 + Math.sin(t * .12) * 80 + beat * 25;
   const k = palMix;
@@ -605,6 +677,8 @@ function frame(ms) {
   const wd = mixC(k, 'wallDark');
   ctx.fillStyle = rgb(wd); ctx.fillRect(0, 0, innerWidth, innerHeight);
   ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
+  if (build > 0) ctx.translate((Math.random() - .5) * build * 10, (Math.random() - .5) * build * 10);
+  if (Math.abs(zoom - 1) > .01) { ctx.translate(zoomC[0], zoomC[1]); ctx.scale(zoom, zoom); ctx.translate(-zoomC[0], -zoomC[1]); }
 
   // wall
   const wl = mixC(k, 'wall');
