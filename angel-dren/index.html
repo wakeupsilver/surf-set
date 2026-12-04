@@ -506,15 +506,15 @@ function postFX(t) {
   if (echo.width !== w || echo.height !== h) { echo.width = tmp.width = w; echo.height = tmp.height = h; }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   // feedback tunnel: last frame zoomed + twisted, kept wherever it's brighter
-  ctx.save(); ctx.globalCompositeOperation = 'lighten'; ctx.globalAlpha = 0.38 + bands.vol * 0.25;
-  ctx.translate(w / 2, h * .48); const z = 1.025 + bands.bass * .06 + beat * .05; ctx.scale(z, z); ctx.rotate(Math.sin(t * .5) * .02 + beat * .03 * (palette ? 1 : -1));
+  ctx.save(); ctx.globalCompositeOperation = 'lighten'; ctx.globalAlpha = 0.12 + beat * 0.3;
+  ctx.translate(w / 2, h * .48); const z = 1.015 + beat * .03; ctx.scale(z, z); ctx.rotate(Math.sin(t * .5) * .02 + beat * .03 * (palette ? 1 : -1));
   ctx.drawImage(echo, -w / 2, -h * .48); ctx.restore();
   // liquid warp on the bass
   const tc = tmp.getContext('2d'); tc.clearRect(0, 0, w, h); tc.drawImage(cv, 0, 0);
-  const amp = (3 + bands.bass * 16 + beat * 10) * dpr, strips = 60, sh = Math.ceil(h / strips);
+  const amp = (beat * 6) * dpr, strips = 60, sh = Math.ceil(h / strips);
   for (let i = 0; i < strips; i++) { const y = i * sh; ctx.drawImage(tmp, 0, y, w, sh, Math.sin(i * .35 + t * 4) * amp, y, w, sh); }
   // twin kaleidoscope: every 16 beats, or when someone taps
-  if (beatCount % 16 === 0 && beatCount !== lastKalBeat && beatCount > 0) { lastKalBeat = beatCount; kal = 1; }
+  if (beatCount % 64 === 0 && beatCount !== lastKalBeat && beatCount > 0) { lastKalBeat = beatCount; kal = 1; }
   if (kal > 0.02) {
     tc.clearRect(0, 0, w, h); tc.drawImage(cv, 0, 0);
     const cx = w / 2, cy = h * .45, n = 8, r = Math.hypot(w, h);
@@ -524,7 +524,7 @@ function postFX(t) {
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, 0, Math.PI * 2 / n + .01); ctx.closePath(); ctx.clip();
       ctx.drawImage(tmp, -cx, -cy * (0.8 + Math.sin(t) * .2)); ctx.restore();
     }
-    ctx.restore(); kal *= 0.975;
+    ctx.restore(); kal *= 0.94;
   }
   echo.getContext('2d').clearRect(0, 0, w, h); echo.getContext('2d').drawImage(cv, 0, 0);
   ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
@@ -583,17 +583,17 @@ function frame(ms) {
 
   // xerox grain + scanlines + glitch slices on the hits
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha = 0.13; ctx.globalCompositeOperation = 'overlay';
+  ctx.globalAlpha = 0.07; ctx.globalCompositeOperation = 'overlay';
   const pat = ctx.createPattern(grain, 'repeat'); ctx.translate(Math.random() * 256 | 0, Math.random() * 256 | 0);
   ctx.fillStyle = pat; ctx.fillRect(-256, -256, cv.width + 512, cv.height + 512);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   ctx.fillStyle = 'rgba(0,0,0,0.12)'; for (let y = 0; y < cv.height; y += 4 * dpr) ctx.fillRect(0, y, cv.width, dpr);
-  if (beat > 0.55) {
-    for (let n = 0; n < 4; n++) {
+  if (beat > 0.85) {
+    for (let n = 0; n < 2; n++) {
       const y = Math.random() * cv.height | 0, h = (8 + Math.random() * 40) * dpr | 0, dx = ((Math.random() - .5) * 50 * beat * dpr) | 0;
       ctx.drawImage(cv, 0, y, cv.width, h, dx, y, cv.width, h);
     }
-    if (Math.random() < .35) { ctx.globalCompositeOperation = 'difference'; ctx.fillStyle = 'rgba(182,255,46,0.25)'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalCompositeOperation = 'source-over'; }
+    if (false) { ctx.globalCompositeOperation = 'difference'; ctx.fillStyle = 'rgba(182,255,46,0.25)'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalCompositeOperation = 'source-over'; }
   }
   ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
 
