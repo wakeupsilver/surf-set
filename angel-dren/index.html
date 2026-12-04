@@ -26,6 +26,10 @@
     #foot{font-size:9px}
   }
   #fsh{font-size:12px;max-width:300px;border:1px dashed #b6ff2e88;padding:8px 10px;color:#b6ff2e;display:none}
+  #start button.alt.mus{border:2px solid #c77dff;color:#c77dff;font:900 16px Impact,"Arial Black",sans-serif;letter-spacing:1px}
+  #loopbtn{position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:5;display:none;border:2px solid #f2f0e688;background:#0b0b08aa;color:#f2f0e6;
+    font:900 12px Impact,"Arial Black",sans-serif;letter-spacing:1px;padding:7px 10px;border-radius:0;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+  #loopbtn.on{background:#c77dff;color:#0b0b08;border-color:#c77dff}
   #msg{color:#c77dff;font-size:13px;min-height:18px}
   #foot{position:fixed;left:0;right:0;bottom:calc(6px + env(safe-area-inset-bottom));text-align:center;color:#f2f0e655;font:11px "Courier New",monospace;pointer-events:none}
 </style>
@@ -36,10 +40,12 @@
   <h1>ANGEL <span>+ DREN</span></h1>
   <p>TWINS FROM THE BRONX ON THE DECKS.<br>THE STAGE ON YOUR SCREEN DANCES TO THE ROOM.<br>TAP ANYTHING. HOLD TO BUILD, LET GO TO DROP.<br>SLIDE TO FILTER &amp; CROSSFADE. SCRATCH THE DECKS.<br>your mic listens (and motion, to know when you turn sideways). nothing is recorded or sent.</p>
   <button id="go">PLUG IN ⚡</button>
+  <button id="music" class="alt mus">▶ QUIET IN HERE? PLAY A LOOP</button>
   <button id="demo" class="alt">No mic? Play demo beat (silent)</button>
   <div id="fsh"></div>
   <div id="msg"></div>
 </div>
+<button id="loopbtn">♪ PLAY LOOP</button>
 <div id="foot">unofficial fan visualizer · tap · hold &amp; let go · slide ↕ filter · slide ↔ crossfade · scratch the decks · grab a board's nose · pinch</div>
 <script>
 (() => {
@@ -82,15 +88,111 @@ const maxes = { bass: .02, low: .02, mid: .02, high: .02, air: .02, vol: .02 };
 const ranges = { bass: [30, 140], low: [140, 400], mid: [400, 2000], high: [2000, 6000], air: [6000, 14000] };
 let bassAvg = 0, beat = 0, lastBeat = 0, beatCount = 0, palette = 0, palMix = 0;
 
+let micSrc = null, loopBuf = null, loopNode = null, loopGain = null, musicOn = false, rendering = null;
+function ensureAudio() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (!an) { an = actx.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.6; freq = new Uint8Array(an.frequencyBinCount); }
+  return actx.resume();
+}
+function setSession(t) { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch (_) {} }
 async function startMic() {
-  actx = new (window.AudioContext || window.webkitAudioContext)();
-  await actx.resume();
+  ensureAudio();
+  setSession('play-and-record');
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-  const src = actx.createMediaStreamSource(stream);
-  an = actx.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.6;
-  src.connect(an);
-  freq = new Uint8Array(an.frequencyBinCount);
+  micSrc = actx.createMediaStreamSource(stream);
+  if (!musicOn) micSrc.connect(an);
   mode = 'mic';
+}
+
+// ---------- the loop: an original ~60 s liquid jungle / dnb piece, synthesised on the phone ----------
+function renderLoop() {
+  const SR = 22050, BPM = 172, B = 60 / BPM, S16 = B / 4, BAR = B * 4, BARS = 44, LEN = BAR * BARS;
+  const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const oc = new OC(1, Math.ceil(SR * LEN), SR);
+  let seed = 1717; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const comp = oc.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = .005; comp.release.value = .15;
+  const master = oc.createGain(); master.gain.value = .72; comp.connect(master); master.connect(oc.destination);
+  const nb = oc.createBuffer(1, SR, SR), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  const bus = g => { const n = oc.createGain(); n.gain.value = g; n.connect(comp); return n; };
+  const drums = bus(.9), bass = bus(.75), pads = bus(.3), pl = bus(.26);
+  // echo for the melody, a long soft echo for the pads
+  const d1 = oc.createDelay(2); d1.delayTime.value = S16 * 3; const f1 = oc.createGain(); f1.gain.value = .38; const w1 = oc.createGain(); w1.gain.value = .45;
+  pl.connect(d1); d1.connect(f1); f1.connect(d1); d1.connect(w1); w1.connect(comp);
+  const d2 = oc.createDelay(2); d2.delayTime.value = B * 1.5; const f2 = oc.createGain(); f2.gain.value = .45; const w2 = oc.createGain(); w2.gain.value = .3; const lp2 = oc.createBiquadFilter(); lp2.frequency.value = 2500;
+  pads.connect(d2); d2.connect(lp2); lp2.connect(f2); f2.connect(d2); lp2.connect(w2); w2.connect(comp);
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  const env = (g, t, a, peak, dec) => { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); };
+  const kick = t => { const o = oc.createOscillator(), g = oc.createGain(); o.frequency.setValueAtTime(165, t); o.frequency.exponentialRampToValueAtTime(44, t + .11); env(g, t, .002, 1, .32); o.connect(g); g.connect(drums); o.start(t); o.stop(t + .4); };
+  const snare = (t, v) => {
+    const n = oc.createBufferSource(); n.buffer = nb; const f = oc.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1900; f.Q.value = .7;
+    const g = oc.createGain(); env(g, t, .001, .65 * v, .17); n.connect(f); f.connect(g); g.connect(drums); n.start(t, rnd() * .6); n.stop(t + .22);
+    const o = oc.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(230, t); o.frequency.exponentialRampToValueAtTime(170, t + .07);
+    const og = oc.createGain(); env(og, t, .001, .45 * v, .09); o.connect(og); og.connect(drums); o.start(t); o.stop(t + .12);
+  };
+  const hat = (t, v, open) => { const n = oc.createBufferSource(); n.buffer = nb; const f = oc.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 6500;
+    const g = oc.createGain(); env(g, t, .001, .22 * v, open ? .14 : .035); n.connect(f); f.connect(g); g.connect(drums); n.start(t, rnd() * .8); n.stop(t + .2); };
+  const pluck = (t, m) => { [[1, 'triangle', .22], [2, 'sine', .06]].forEach(([mul, ty, a]) => { const o = oc.createOscillator(); o.type = ty; o.frequency.value = hz(m) * mul;
+    const g = oc.createGain(); env(g, t, .003, a, .28); o.connect(g); g.connect(pl); o.start(t); o.stop(t + .35); }); };
+  // F minor, liquid: Fm9 · Dbmaj7 · Bbm9 · Ebmaj7(add6)
+  const CH = [[53, 56, 60, 63, 67], [49, 53, 56, 60, 65], [46, 49, 53, 56, 60], [51, 55, 58, 62, 65]], ROOT = [29, 25, 34, 27];
+  const SC = [65, 68, 70, 72, 75, 77, 80, 84];
+  const motif = []; for (let i = 0; i < 64; i++) motif.push(rnd() < (i % 4 === 0 ? .5 : i % 2 ? .12 : .25) ? SC[Math.floor(rnd() * SC.length)] : 0);
+  for (let bar = 0; bar < BARS; bar++) {
+    const t0 = bar * BAR, ci = Math.floor(bar / 2) % 4;
+    const sec = bar < 4 ? 'intro' : bar < 12 ? 'build' : bar < 28 ? 'full' : bar < 32 ? 'break' : 'full';
+    if (bar % 2 === 0) CH[ci].forEach(m => [-8, 8].forEach(det => {
+      const o = oc.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(m); o.detune.value = det;
+      const f = oc.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = sec === 'full' ? 1500 : 850; f.Q.value = .5;
+      const g = oc.createGain(), dur = BAR * 2; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.05, t0 + .5); g.gain.setValueAtTime(.05, t0 + dur - .35); g.gain.linearRampToValueAtTime(0, t0 + dur);
+      o.connect(f); f.connect(g); g.connect(pads); o.start(t0); o.stop(t0 + dur + .05); }));
+    if (sec === 'build' || sec === 'full') {
+      const fill = bar % 4 === 3, full = sec === 'full';
+      for (let st = 0; st < 16; st++) {
+        const t = t0 + st * S16 + (st % 2 ? S16 * .07 : 0);
+        if (st === 0 || st === 10 || (full && bar % 2 && st === 7)) kick(t);
+        if (st === 4 || st === 12) snare(t, 1);
+        if (full && (st === 9 || st === 15) && !fill) snare(t, .22);
+        if (fill && st >= 13) snare(t, .4 + (st - 13) * .25);
+        if (st % 2 === 0) hat(t, st % 4 === 2 ? 1 : .55, full && st === 14);
+        else if (full && rnd() < .35) hat(t, .3);
+      }
+    } else if (sec === 'intro' || sec === 'break') { for (let st = 2; st < 16; st += 4) hat(t0 + st * S16, .3); }
+    if (sec !== 'intro') {
+      const r = ROOT[ci], steps = bar % 2 ? [0, 6, 11] : [0, 10];
+      steps.forEach((st, i) => { const t = t0 + st * S16, len = ((steps[i + 1] ?? 16) - st) * S16;
+        const o = oc.createOscillator(); o.type = 'sine'; o.frequency.value = hz(r + 12);
+        const g = oc.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.55, t + .01); g.gain.setValueAtTime(.5, t + len - .04); g.gain.linearRampToValueAtTime(0, t + len);
+        o.connect(g); g.connect(bass); o.start(t); o.stop(t + len + .02); });
+      if (sec === 'full') { [-14, 14].forEach(det => { const o = oc.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(r + 24); o.detune.value = det;
+        const f = oc.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 3; f.frequency.setValueAtTime(220, t0); f.frequency.linearRampToValueAtTime(bar % 2 ? 900 : 520, t0 + BAR * .6); f.frequency.linearRampToValueAtTime(260, t0 + BAR);
+        const g = oc.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.07, t0 + .02); g.gain.setValueAtTime(.07, t0 + BAR - .05); g.gain.linearRampToValueAtTime(0, t0 + BAR);
+        o.connect(f); f.connect(g); g.connect(bass); o.start(t0); o.stop(t0 + BAR + .02); }); }
+    }
+    if (sec === 'full' || sec === 'break') for (let st = 0; st < 16; st++) { const m = motif[(bar % 4) * 16 + st]; if (m) pluck(t0 + st * S16, m); }
+    if (bar === 31) { const n = oc.createBufferSource(); n.buffer = nb; n.loop = true; const f = oc.createBiquadFilter(); f.type = 'highpass';
+      f.frequency.setValueAtTime(400, t0); f.frequency.exponentialRampToValueAtTime(9000, t0 + BAR);
+      const g = oc.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.25, t0 + BAR); n.connect(f); f.connect(g); g.connect(comp); n.start(t0); n.stop(t0 + BAR); }
+  }
+  return oc.startRendering();
+}
+async function musicStart() {
+  ensureAudio();
+  if (!micSrc) setSession('playback');
+  loopBtn.textContent = '♪ MIXING…';
+  if (!loopBuf) loopBuf = await (rendering || (rendering = renderLoop()));
+  if (micSrc) try { micSrc.disconnect(); } catch (_) {}
+  loopGain = actx.createGain(); loopGain.gain.value = .9;
+  loopNode = actx.createBufferSource(); loopNode.buffer = loopBuf; loopNode.loop = true;
+  loopNode.connect(loopGain); loopGain.connect(actx.destination); loopGain.connect(an);
+  loopNode.start(); musicOn = true; mode = 'mic';
+  loopBtn.textContent = '♪ LOOP ON · TAP FOR ROOM'; loopBtn.classList.add('on');
+}
+function musicStop() {
+  try { loopNode.stop(); loopGain.disconnect(); } catch (_) {}
+  musicOn = false;
+  if (micSrc) { micSrc.connect(an); mode = 'mic'; loopBtn.textContent = '♪ PLAY LOOP'; }
+  else { mode = 'demo'; loopBtn.textContent = '♪ PLAY LOOP'; }
+  loopBtn.classList.remove('on');
 }
 function readMic() {
   an.getByteFrequencyData(freq);
@@ -788,7 +890,7 @@ function frame(ms) {
   // level meter (so people can see it's listening)
   ctx.fillStyle = '#ffffff22'; ctx.fillRect(130, Math.min(790, VY1 - 8), 140, 3);
   ctx.fillStyle = palette ? '#c77dff' : '#b6ff2e'; ctx.fillRect(130, Math.min(790, VY1 - 8), 140 * Math.min(1, bands.vol + beat * .3), 3);
-  if (mode === 'demo') { ctx.fillStyle = '#f2f0e699'; ctx.font = '11px "Courier New",monospace'; ctx.textAlign = 'center'; ctx.fillText('demo beat', 200, Math.min(780, VY1 - 14)); ctx.textAlign = 'start'; }
+  if (mode === 'demo' || musicOn) { ctx.fillStyle = '#f2f0e699'; ctx.font = '11px "Courier New",monospace'; ctx.textAlign = 'center'; ctx.fillText(musicOn ? '♪ loop' : 'demo beat', 200, Math.min(780, VY1 - 14)); ctx.textAlign = 'start'; }
 
   requestAnimationFrame(frame);
 }
@@ -796,17 +898,21 @@ function frame(ms) {
 async function keepAwake() { try { await navigator.wakeLock?.request('screen'); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
 
-const startEl = document.getElementById('start'), msg = document.getElementById('msg');
+const startEl = document.getElementById('start'), msg = document.getElementById('msg'), loopBtn = document.getElementById('loopbtn');
 
 function goFull() { const d = document.documentElement; try { (d.requestFullscreen || d.webkitRequestFullscreen || (() => {})).call(d)?.catch?.(() => {}); } catch (_) {} }
 const isIOS = /iPhone|iPod/.test(navigator.userAgent), standalone = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
 if (isIOS && !standalone) { const f = document.getElementById('fsh'); f.innerHTML = 'FULL SCREEN ON iPHONE: tap <b>Share ⬆</b> then <b>Add to Home Screen</b>, then open it from the new icon.'; f.style.display = 'block'; }
-function begin() { goFull(); startEl.style.display = 'none'; keepAwake(); requestAnimationFrame(frame); }
+function begin() { goFull(); loopBtn.style.display = 'block'; startEl.style.display = 'none'; keepAwake(); requestAnimationFrame(frame); }
 document.getElementById('go').onclick = async () => {
   goFull(); const mp = askMotion();
   try { await startMic(); await mp; begin(); }
   catch (e) { msg.textContent = 'Mic not available (' + (e.name || 'blocked') + '). Allow the microphone in Safari, or try the demo.'; }
 };
+// mix the loop quietly in the background once the page has settled, so it's ready when needed
+setTimeout(() => { if (!rendering) rendering = renderLoop().then(b => (loopBuf = b)); }, 1500);
+document.getElementById('music').onclick = () => { goFull(); askMotion(); begin(); musicStart(); };
+loopBtn.onclick = () => { if (musicOn) musicStop(); else if (!rendering || loopBuf) musicStart(); };
 document.getElementById('demo').onclick = () => { askMotion(); mode = 'demo'; begin(); };
 })();
 </script>
