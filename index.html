@@ -4,27 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#12051c">
+<meta name="theme-color" content="#0b0b08">
 <title>Neon Set Visualizer</title>
 <style>
-  html,body{margin:0;height:100%;background:#12051c;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+  html,body{margin:0;height:100%;background:#0b0b08;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
   canvas{display:block;width:100vw;height:100vh;height:100dvh}
   #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
-    background:radial-gradient(circle at 50% 35%,#4a1060 0%,#12051c 70%);color:#fff;font:16px/1.4 system-ui,-apple-system,sans-serif;text-align:center;padding:24px;box-sizing:border-box}
-  #start h1{margin:0;font-size:30px;letter-spacing:1px;background:linear-gradient(90deg,#ff5f6d,#ffc371,#7cff6b,#4fd1ff,#c86bff,#ff5fd2);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 10px #ff5fd288)}
+    background:#0b0b08 repeating-linear-gradient(0deg,#ffffff06 0 2px,transparent 2px 4px);color:#f2f0e6;font:15px/1.4 "Courier New",monospace;text-align:center;padding:24px;box-sizing:border-box}
+  #start h1{margin:0;font:900 52px/0.9 Impact,"Arial Black",sans-serif;color:#0b0b08;background:#b6ff2e;padding:6px 14px;transform:rotate(-4deg);box-shadow:6px 6px 0 #ff2e93;letter-spacing:-1px}
+  #start h1 span{display:inline-block;background:#ff2e93;color:#f2f0e6;padding:0 6px;transform:rotate(6deg)}
   #start p{margin:0;max-width:320px;opacity:.8;font-size:14px}
-  #start button{font:600 18px system-ui,-apple-system,sans-serif;border:0;border-radius:999px;padding:16px 28px;width:260px;color:#12051c;background:#ffe36e;box-shadow:0 0 24px #ff5fd2aa}
-  #start button.alt{background:transparent;color:#fff;border:1px solid #ffffff55;box-shadow:none;font-size:15px;padding:12px}
-  #msg{color:#ffb3d9;font-size:13px;min-height:18px}
-  #foot{position:fixed;left:0;right:0;bottom:calc(6px + env(safe-area-inset-bottom));text-align:center;color:#ffffff40;font:11px system-ui,sans-serif;pointer-events:none}
+  #start button{font:900 22px Impact,"Arial Black",sans-serif;letter-spacing:1px;border:3px solid #0b0b08;border-radius:0;padding:14px 28px;width:260px;color:#0b0b08;background:#b6ff2e;box-shadow:5px 5px 0 #ff2e93;transform:rotate(1.5deg)}
+  #start button.alt{background:transparent;color:#f2f0e6;border:2px dashed #f2f0e688;box-shadow:none;font:14px "Courier New",monospace;padding:10px;transform:rotate(-1deg)}
+  #msg{color:#ff2e93;font-size:13px;min-height:18px}
+  #foot{position:fixed;left:0;right:0;bottom:calc(6px + env(safe-area-inset-bottom));text-align:center;color:#f2f0e655;font:11px "Courier New",monospace;pointer-events:none}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="start">
-  <h1>NEON SET</h1>
-  <p>The stage on your screen dances to the room. Your phone's mic listens to the music. Nothing is recorded or sent anywhere.</p>
-  <button id="go">Tap to start</button>
+  <h1>NEON <span>SET</span></h1>
+  <p>THE STAGE ON YOUR SCREEN DANCES TO THE ROOM.<br>your mic listens. nothing is recorded or sent.</p>
+  <button id="go">PLUG IN ⚡</button>
   <button id="demo" class="alt">No mic? Play demo beat (silent)</button>
   <div id="msg"></div>
 </div>
@@ -100,8 +101,8 @@ function analyse(t) {
 
 // ---------- palette (the room swings pink <-> blue) ----------
 const PAL = [
-  { wall: [214, 92, 205], wallDark: [70, 14, 80], haze: [255, 80, 200], ceil: [120, 40, 110] },
-  { wall: [120, 130, 230], wallDark: [16, 20, 80], haze: [60, 90, 255], ceil: [40, 50, 160] }
+  { wall: [45, 125, 55], wallDark: [6, 22, 10], haze: [182, 255, 46], ceil: [30, 60, 30] },
+  { wall: [220, 40, 130], wallDark: [28, 2, 18], haze: [255, 46, 147], ceil: [80, 14, 50] }
 ];
 const lerp = (a, b, k) => a + (b - a) * k;
 const mixC = (k, key) => PAL[0][key].map((v, i) => Math.round(lerp(v, PAL[1][key][i], k)));
@@ -152,22 +153,71 @@ function drawBoard(b, t, k) {
 }
 
 const SIGN = 'SURF CLUB HAUS';
+const FONTS = ['900 30px Impact,sans-serif', 'bold 30px "Courier New",monospace', 'italic bold 30px Georgia,serif', '900 28px "Arial Black",sans-serif', 'bold 32px "Times New Roman",serif'];
+const PAPER = ['#f2f0e6', '#b6ff2e', '#ff2e93', '#0b0b08', '#ffe14d', '#f2f0e6'];
+const cut = [...SIGN].map((ch, i) => ({ ch, f: FONTS[(i * 7) % 5], p: PAPER[(i * 5) % 6], r: ((i * 37) % 17 - 8) / 50, dy: ((i * 13) % 7) - 3 }));
+function reshuffle() { cut.forEach(c => { c.f = FONTS[Math.random() * 5 | 0]; c.p = PAPER[Math.random() * 6 | 0]; c.r = (Math.random() - .5) * .35; c.dy = (Math.random() - .5) * 8; }); }
+let lastShuffle = 0;
 function drawSign(t) {
-  ctx.save();
-  ctx.font = '600 31px "Arial Rounded MT Bold", "Avenir Next", system-ui, sans-serif';
-  ctx.textBaseline = 'middle';
-  let total = 0; const widths = [...SIGN].map(ch => { const w = ctx.measureText(ch).width + 1.5; total += w; return w; });
-  let x = 200 - total / 2;
-  const glow = 0.5 + bands.vol * 0.8 + beat * 0.6;
-  [...SIGN].forEach((ch, i) => {
-    const hue = (i * 28 + t * 60 + beat * 40) % 360;
-    ctx.shadowColor = `hsl(${hue},100%,60%)`; ctx.shadowBlur = 8 + glow * 22;
-    ctx.fillStyle = `hsl(${hue},100%,${68 + glow * 12}%)`;
-    ctx.fillText(ch, x, 182 + Math.sin(t * 4 + i * .6) * bands.high * 3);
-    x += widths[i];
+  if (beatCount !== lastShuffle && beatCount % 4 === 0) { lastShuffle = beatCount; reshuffle(); }
+  ctx.save(); ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  let x = 200 - (12 * 24 + 2 * 12) / 2;
+  cut.forEach((c, i) => {
+    if (c.ch === ' ') { x += 12; return; }
+    const j = bands.high * 3, bx = x + 12, by = 182 + c.dy + Math.sin(t * 5 + i) * j - (beat * 4 * (i % 2));
+    ctx.save(); ctx.translate(bx, by); ctx.rotate(c.r + beat * (i % 2 ? .15 : -.15));
+    ctx.fillStyle = '#00000088'; ctx.fillRect(-10, -16, 24, 36);
+    ctx.fillStyle = c.p; ctx.fillRect(-12, -18, 24, 36);
+    ctx.font = c.f; ctx.fillStyle = (c.p === '#0b0b08' || c.p === '#ff2e93') ? '#f2f0e6' : '#0b0b08';
+    ctx.fillText(c.ch, 0, 1);
+    ctx.restore();
+    x += 24;
   });
   ctx.restore();
 }
+
+// jungle fronds creeping in from the edges, swaying on the bass
+const FRONDS = [[-10, 140, .9, 1.1], [410, 160, 2.3, 1.0], [-20, 560, .4, 1.3], [420, 600, 2.8, 1.3], [-10, 330, .7, .8], [410, 360, 2.5, .8], [60, 830, -.7, 1.1], [350, 840, -2.4, 1.1]];
+function frond(len, w, col) {
+  ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(len * .5, -len * .1, len, 0); ctx.stroke();
+  ctx.fillStyle = col;
+  for (let i = 1; i < 11; i++) {
+    const p = i / 11, x = len * p, y = -len * .1 * 4 * p * (1 - p) * .5, l = w * (1 - Math.abs(p - .45));
+    [-1, 1].forEach(sd => { ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + l * .5, y + sd * l * .5, x + l * .9, y + sd * l); ctx.quadraticCurveTo(x + l * .2, y + sd * l * .4, x - 4, y); ctx.fill(); });
+  }
+}
+function drawJungle(t, front) {
+  FRONDS.forEach(([x, y, a, sc], i) => {
+    if ((i >= 6) !== front) return;
+    ctx.save(); ctx.translate(x, y);
+    ctx.rotate(a + Math.sin(t * 1.7 + i) * .06 + bands.bass * .12 * (i % 2 ? 1 : -1)); ctx.scale(sc, sc);
+    frond(130, 34, front ? '#050a05' : '#0f2a12');
+    ctx.translate(4, 6); ctx.globalAlpha = .55; frond(120, 30, i % 3 ? '#1e5a22' : '#3c8a2a'); ctx.globalAlpha = 1;
+    ctx.restore();
+  });
+}
+
+// spray paint on the wall
+const TAGS = [[95, 255, '✕'], [312, 520, '★'], [330, 240, '✕'], [70, 520, '//']];
+function drawTags(t) {
+  ctx.save(); ctx.textAlign = 'center'; ctx.font = '900 34px Impact,sans-serif';
+  TAGS.forEach(([x, y, g], i) => {
+    ctx.fillStyle = i % 2 ? `rgba(182,255,46,${.55 + beat * .4})` : `rgba(255,46,147,${.55 + beat * .4})`;
+    ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 6;
+    ctx.fillText(g, x, y);
+    ctx.fillRect(x - 2, y + 6, 2, 14 + (i * 7) % 12); ctx.fillRect(x + 6, y + 4, 2, 8 + (i * 5) % 9);
+  });
+  ctx.restore();
+  ctx.save(); ctx.translate(200, 142); ctx.rotate(-.03);
+  ctx.font = 'bold 13px "Courier New",monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#f2f0e6cc';
+  ctx.fillText('— LIVE FROM THE UNDERGROUND —', 0, 0); ctx.restore();
+}
+
+// photocopy grain
+const grain = document.createElement('canvas'); grain.width = grain.height = 256;
+(() => { const g = grain.getContext('2d'), im = g.createImageData(256, 256);
+  for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255 | 0; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+  g.putImageData(im, 0, 0); })();
 
 function beam(x, y, ang, len, spread, color, a) {
   const g = ctx.createLinearGradient(x, y, x + Math.sin(ang) * len, y + Math.cos(ang) * len);
@@ -383,6 +433,8 @@ function frame(ms) {
   // floor
   ctx.fillStyle = rgb(wd.map(v => v * 1.2)); ctx.fillRect(-300, 640, 1000, 200);
 
+  drawTags(t);
+  drawJungle(t, false);
   drawCeiling(t, k);
   drawSign(t);
   [0, 1, 2].forEach(i => drawBoard(boards[i], t, k));
@@ -401,11 +453,28 @@ function frame(ms) {
   ctx.globalCompositeOperation = 'source-over';
 
   drawCrowd(t);
+  drawJungle(t, true);
+
+  // xerox grain + scanlines + glitch slices on the hits
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 0.13; ctx.globalCompositeOperation = 'overlay';
+  const pat = ctx.createPattern(grain, 'repeat'); ctx.translate(Math.random() * 256 | 0, Math.random() * 256 | 0);
+  ctx.fillStyle = pat; ctx.fillRect(-256, -256, cv.width + 512, cv.height + 512);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(0,0,0,0.12)'; for (let y = 0; y < cv.height; y += 4 * dpr) ctx.fillRect(0, y, cv.width, dpr);
+  if (beat > 0.55) {
+    for (let n = 0; n < 4; n++) {
+      const y = Math.random() * cv.height | 0, h = (8 + Math.random() * 40) * dpr | 0, dx = ((Math.random() - .5) * 50 * beat * dpr) | 0;
+      ctx.drawImage(cv, 0, y, cv.width, h, dx, y, cv.width, h);
+    }
+    if (Math.random() < .35) { ctx.globalCompositeOperation = 'difference'; ctx.fillStyle = 'rgba(182,255,46,0.25)'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalCompositeOperation = 'source-over'; }
+  }
+  ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
 
   // level meter (so people can see it's listening)
   ctx.fillStyle = '#ffffff22'; ctx.fillRect(130, 790, 140, 3);
-  ctx.fillStyle = `hsl(${(t * 60) % 360},100%,65%)`; ctx.fillRect(130, 790, 140 * Math.min(1, bands.vol + beat * .3), 3);
-  if (mode === 'demo') { ctx.fillStyle = '#ffffff66'; ctx.font = '11px system-ui'; ctx.textAlign = 'center'; ctx.fillText('demo beat', 200, 780); ctx.textAlign = 'start'; }
+  ctx.fillStyle = palette ? '#ff2e93' : '#b6ff2e'; ctx.fillRect(130, 790, 140 * Math.min(1, bands.vol + beat * .3), 3);
+  if (mode === 'demo') { ctx.fillStyle = '#f2f0e699'; ctx.font = '11px "Courier New",monospace'; ctx.textAlign = 'center'; ctx.fillText('demo beat', 200, 780); ctx.textAlign = 'start'; }
 
   requestAnimationFrame(frame);
 }
