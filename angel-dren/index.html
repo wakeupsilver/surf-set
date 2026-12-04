@@ -311,6 +311,7 @@ function reshuffle() { cut.forEach(c => { c.f = FONTS[Math.random() * 5 | 0]; c.
 let lastShuffle = 0;
 function drawSign(t) {
   ctx.save();
+  if (WIDE) { ctx.translate(200, 178); ctx.scale(1.5, 1.5); ctx.translate(-200, -182); }
   ctx.font = '600 31px "Arial Rounded MT Bold", "Avenir Next", system-ui, sans-serif';
   ctx.textBaseline = 'middle';
   let total = 0; const widths = [...SIGN].map(ch => { const w = ctx.measureText(ch).width + 1.5; total += w; return w; });
@@ -367,7 +368,7 @@ function drawTags(t) {
     ctx.fillRect(x - 2, y + 6, 2, 14 + (i * 7) % 12); ctx.fillRect(x + 6, y + 4, 2, 8 + (i * 5) % 9);
   });
   ctx.restore();
-  ctx.save(); ctx.translate(200, 142); ctx.rotate(-.03);
+  ctx.save(); ctx.translate(200, WIDE ? 230 : 142); ctx.rotate(-.03);
   ctx.font = 'bold 13px "Courier New",monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#f2f0e6cc';
   ctx.fillText(['— TWINS FROM THE BRONX —', '— LIQUID · JUNGLE · DNB —', '— DARK SUMMER —', '— DOUBLE TROUBLE ON THE DECKS —'][(beatCount >> 4) % 4], 0, 0); ctx.restore();
 }
@@ -706,7 +707,7 @@ let filt = 0, xf = 0, zoom = 1, zoomC = [200, 400], build = 0, speed = 1, lastTa
 function targetAt(x, y) {
   if (y > 536 && y < 650 && x > 40 && x < 360) return { kind: 'deck' };
   const dj = DJS.find(o => Math.abs(x - o.x) < 48 && y > 370 && y < 540); if (dj) return { kind: 'dj', dj };
-  if (y > 155 && y < 210) return { kind: 'sign' };
+  if (WIDE ? (y > 140 && y < 215 && Math.abs(x - 200) < 240) : (y > 155 && y < 210)) return { kind: 'sign' };
   const b = [...boards].reverse().find(b => Math.abs(x - b.x) < b.w / 2 && y > b.y - b.h / 2 && y < b.y - b.h * 0.12); if (b) return { kind: 'board', b };
   return { kind: 'none' };
 }
