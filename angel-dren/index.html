@@ -21,6 +21,11 @@
     #start button{padding:8px 20px;font-size:18px} #start button.alt{padding:6px;font-size:12px}
     #foot{font-size:9px}
   }
+  #lay{display:flex;gap:6px;align-items:center;font:12px "Courier New",monospace}
+  #lay span{opacity:.7;margin-right:4px}
+  #start #lay button{width:auto;padding:7px 10px;font:900 13px Impact,"Arial Black",sans-serif;letter-spacing:1px;background:transparent;color:#f2f0e6;border:2px solid #f2f0e655;box-shadow:none;transform:none}
+  #start #lay button.on{background:#c77dff;color:#0b0b08;border-color:#c77dff}
+  #layhint{font-size:11px;opacity:.7;min-height:14px}
   #msg{color:#c77dff;font-size:13px;min-height:18px}
   #foot{position:fixed;left:0;right:0;bottom:calc(6px + env(safe-area-inset-bottom));text-align:center;color:#f2f0e655;font:11px "Courier New",monospace;pointer-events:none}
 </style>
@@ -31,6 +36,8 @@
   <h1>ANGEL <span>+ DREN</span></h1>
   <p>TWINS FROM THE BRONX ON THE DECKS.<br>THE STAGE ON YOUR SCREEN DANCES TO THE ROOM.<br>TAP ANYTHING. HOLD TO BUILD, LET GO TO DROP.<br>SLIDE TO FILTER &amp; CROSSFADE. SCRATCH THE DECKS.<br>your mic listens. nothing is recorded or sent.</p>
   <button id="go">PLUG IN ⚡</button>
+  <div id="lay"><span>SCREEN</span><button data-l="auto">AUTO</button><button data-l="tall">UPRIGHT</button><button data-l="wide">SIDEWAYS</button></div>
+  <div id="layhint"></div>
   <button id="demo" class="alt">No mic? Play demo beat (silent)</button>
   <div id="msg"></div>
 </div>
@@ -39,14 +46,21 @@
 (() => {
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const W = 400, H = 800;
+let LAYOUT = 'auto', ROT = false, VW = 400, VH = 800;
+try { LAYOUT = localStorage.getItem('ad-layout') || 'auto'; } catch (_) {}
 let s = 1, ox = 0, oy = 0, dpr = 1, VX0 = 0, VX1 = 400, VY1 = 800, WIDE = false;
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
-  WIDE = innerWidth > innerHeight * 1.1;
-  if (WIDE) { s = innerHeight / 640; oy = -80 * s; ox = (innerWidth - W * s) / 2; }
-  else { s = Math.min(innerWidth / W, innerHeight / H); ox = (innerWidth - W * s) / 2; oy = (innerHeight - H * s) / 2; }
-  VX0 = -ox / s; VX1 = (innerWidth - ox) / s; VY1 = (innerHeight - oy) / s;
+  // SIDEWAYS on an upright phone: draw landscape and turn the canvas a quarter turn (works with rotation lock)
+  ROT = LAYOUT === 'wide' && innerHeight > innerWidth;
+  VW = ROT ? innerHeight : innerWidth; VH = ROT ? innerWidth : innerHeight;
+  cv.style.cssText = `position:fixed;left:0;top:0;width:${VW}px;height:${VH}px;transform-origin:0 0;transform:${ROT ? `translate(${innerWidth}px,0) rotate(90deg)` : 'none'}`;
+  cv.width = VW * dpr; cv.height = VH * dpr;
+  const ft = document.getElementById('foot'); if (ft) ft.style.display = ROT ? 'none' : '';
+  WIDE = LAYOUT === 'wide' ? true : LAYOUT === 'tall' ? false : VW > VH * 1.1;
+  if (WIDE) { s = VH / 640; oy = -80 * s; ox = (VW - W * s) / 2; }
+  else { s = Math.min(VW / W, VH / H); ox = (VW - W * s) / 2; oy = (VH - H * s) / 2; }
+  VX0 = -ox / s; VX1 = (VW - ox) / s; VY1 = (VH - oy) / s;
   try { sideBoards(); } catch (_) {}
 }
 addEventListener('resize', resize); resize();
@@ -570,7 +584,7 @@ function postFX(t) {
 // ---- touch: every part of the stage reacts differently ----
 const ripples = [], trail = [];
 let hype = 0, hypeFlash = 0, signFlash = 0, rewind = 0, laserBoost = 0;
-const toV = e => [(e.clientX - ox) / s, (e.clientY - oy) / s];
+const toV = e => { const lx = ROT ? e.clientY : e.clientX, ly = ROT ? innerWidth - e.clientX : e.clientY; return [(lx - ox) / s, (ly - oy) / s]; };
 function burst(x, y, n, hue) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 3; flies.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, h: hue ?? Math.random() * 360 }); } }
 const P = new Map();
 const G = { mode: null, label: '', labelT: 0, b: null };
@@ -701,7 +715,7 @@ function frame(ms) {
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const wd = mixC(k, 'wallDark');
-  ctx.fillStyle = rgb(wd); ctx.fillRect(0, 0, innerWidth, innerHeight);
+  ctx.fillStyle = rgb(wd); ctx.fillRect(0, 0, VW, VH);
   ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
   if (build > 0) ctx.translate((Math.random() - .5) * build * 10, (Math.random() - .5) * build * 10);
   if (Math.abs(zoom - 1) > .01) { ctx.translate(zoomC[0], zoomC[1]); ctx.scale(zoom, zoom); ctx.translate(-zoomC[0], -zoomC[1]); }
@@ -773,6 +787,15 @@ async function keepAwake() { try { await navigator.wakeLock?.request('screen'); 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
 
 const startEl = document.getElementById('start'), msg = document.getElementById('msg');
+const HINTS = { auto: 'follows how you hold your phone', tall: 'always upright', wide: 'wide stage. turn your phone sideways (rotation lock is fine)' };
+function setLayout(l) {
+  LAYOUT = l; try { localStorage.setItem('ad-layout', l); } catch (_) {}
+  document.querySelectorAll('#lay button').forEach(b => b.classList.toggle('on', b.dataset.l === l));
+  document.getElementById('layhint').textContent = HINTS[l];
+  resize();
+}
+document.querySelectorAll('#lay button').forEach(b => b.onclick = () => setLayout(b.dataset.l));
+setLayout(LAYOUT);
 function begin() { startEl.style.display = 'none'; keepAwake(); requestAnimationFrame(frame); }
 document.getElementById('go').onclick = async () => {
   try { await startMic(); begin(); }
