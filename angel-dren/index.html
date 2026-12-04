@@ -175,16 +175,18 @@ function renderLoop() {
   }
   return oc.startRendering();
 }
+let starting = false;
 async function musicStart() {
+  if (starting || musicOn) return; starting = true;
   ensureAudio();
   if (!micSrc) setSession('playback');
-  loopBtn.textContent = '♪ MIXING…';
-  if (!loopBuf) loopBuf = await (rendering || (rendering = renderLoop()));
+  loopBtn.textContent = '♪ LOADING…';
+  if (!loopBuf) loopBuf = await rendering;
   if (micSrc) try { micSrc.disconnect(); } catch (_) {}
   loopGain = actx.createGain(); loopGain.gain.value = .9;
-  loopNode = actx.createBufferSource(); loopNode.buffer = loopBuf; loopNode.loop = true;
+  loopNode = actx.createBufferSource(); loopNode.buffer = loopBuf; loopNode.loop = true; loopNode.loopStart = 0; loopNode.loopEnd = Math.min(LOOP_LEN, loopBuf.duration);
   loopNode.connect(loopGain); loopGain.connect(actx.destination); loopGain.connect(an);
-  loopNode.start(); musicOn = true; mode = 'mic';
+  loopNode.start(); musicOn = true; mode = 'mic'; starting = false;
   loopBtn.textContent = '♪ LOOP ON · TAP FOR ROOM'; loopBtn.classList.add('on');
 }
 function musicStop() {
@@ -936,10 +938,16 @@ document.getElementById('go').onclick = async () => {
   try { await startMic(); await mp; begin(); }
   catch (e) { msg.textContent = 'Mic not available (' + (e.name || 'blocked') + '). Allow the microphone in Safari, or try the demo.'; }
 };
-// mix the loop quietly in the background once the page has settled, so it's ready when needed
-setTimeout(() => { if (!rendering) rendering = renderLoop().then(b => (loopBuf = b)); }, 1500);
+// the loop is pre-built (loop.m4a); fetch + decode it as soon as the page opens. Build it on the phone only if that fails.
+const LOOP_LEN = 44 * 4 * 60 / 172;
+function loadLoop() {
+  return fetch('loop.m4a').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+    .then(ab => { const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, oc = new OC(1, 1, 44100);
+      return new Promise((res, rej) => { const p = oc.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); }); });
+}
+rendering = loadLoop().catch(() => renderLoop()).then(b => (loopBuf = b));
 document.getElementById('music').onclick = () => { goFull(); askMotion(); begin(); musicStart(); };
-loopBtn.onclick = () => { if (musicOn) musicStop(); else if (!rendering || loopBuf) musicStart(); };
+loopBtn.onclick = () => { if (musicOn) musicStop(); else musicStart(); };
 document.getElementById('demo').onclick = () => { askMotion(); mode = 'demo'; begin(); };
 })();
 </script>
