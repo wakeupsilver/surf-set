@@ -160,20 +160,26 @@ const cut = [...SIGN].map((ch, i) => ({ ch, f: FONTS[(i * 7) % 5], p: PAPER[(i *
 function reshuffle() { cut.forEach(c => { c.f = FONTS[Math.random() * 5 | 0]; c.p = PAPER[Math.random() * 6 | 0]; c.r = (Math.random() - .5) * .35; c.dy = (Math.random() - .5) * 8; }); }
 let lastShuffle = 0;
 function drawSign(t) {
-  if (beatCount !== lastShuffle && beatCount % 4 === 0) { lastShuffle = beatCount; reshuffle(); }
-  ctx.save(); ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-  let x = 200 - (12 * 24 + 2 * 12) / 2;
-  cut.forEach((c, i) => {
-    if (c.ch === ' ') { x += 12; return; }
-    const j = bands.high * 9 + beat * 6, bx = x + 12, by = 182 + c.dy + Math.sin(t * 5 + i) * j - (beat * 4 * (i % 2));
-    ctx.save(); ctx.translate(bx, by); ctx.rotate(c.r + beat * (i % 2 ? .15 : -.15));
-    ctx.fillStyle = '#00000088'; ctx.fillRect(-10, -16, 24, 36);
-    ctx.fillStyle = c.p; ctx.fillRect(-12, -18, 24, 36);
-    ctx.font = c.f; ctx.fillStyle = (c.p === '#0b0b08' || c.p === '#c77dff') ? '#f2f0e6' : '#0b0b08';
-    ctx.fillText(c.ch, 0, 1);
-    ctx.restore();
-    x += 24;
+  ctx.save();
+  ctx.font = '600 31px "Arial Rounded MT Bold", "Avenir Next", system-ui, sans-serif';
+  ctx.textBaseline = 'middle';
+  let total = 0; const widths = [...SIGN].map(ch => { const w = ctx.measureText(ch).width + 1.5; total += w; return w; });
+  let x = 200 - total / 2;
+  const glow = 0.5 + bands.vol * 0.8 + beat * 0.6;
+  // dark backing plate, like the real sign
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x - 10, 160, total + 20, 44);
+  [...SIGN].forEach((ch, i) => {
+    const hue = (i * 28 + t * 60 + beat * 40) % 360;
+    const flick = Math.random() < 0.004 ? 0.3 : 1; // the odd neon flicker
+    ctx.globalAlpha = flick;
+    ctx.shadowColor = `hsl(${hue},100%,60%)`; ctx.shadowBlur = 8 + glow * 22;
+    ctx.fillStyle = `hsl(${hue},100%,${55 + glow * 6}%)`;
+    const y = 182 + Math.sin(t * 4 + i * .6) * (bands.high * 3 + beat * 3);
+    ctx.fillText(ch, x, y);
+    ctx.fillText(ch, x, y); ctx.shadowBlur = 0; ctx.fillStyle = `hsla(${hue},100%,85%,${0.12 + beat * .25})`; ctx.fillText(ch, x, y); // hot white tube core
+    x += widths[i];
   });
+  ctx.globalAlpha = 1;
   ctx.restore();
 }
 
