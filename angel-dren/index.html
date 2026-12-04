@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Angel + Dren">
+<link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#04140a">
 <title>Angel + Dren Jungle</title>
 <style>
@@ -21,6 +25,7 @@
     #start button{padding:8px 20px;font-size:18px} #start button.alt{padding:6px;font-size:12px}
     #foot{font-size:9px}
   }
+  #fsh{font-size:12px;max-width:300px;border:1px dashed #b6ff2e88;padding:8px 10px;color:#b6ff2e;display:none}
   #msg{color:#c77dff;font-size:13px;min-height:18px}
   #foot{position:fixed;left:0;right:0;bottom:calc(6px + env(safe-area-inset-bottom));text-align:center;color:#f2f0e655;font:11px "Courier New",monospace;pointer-events:none}
 </style>
@@ -32,6 +37,7 @@
   <p>TWINS FROM THE BRONX ON THE DECKS.<br>THE STAGE ON YOUR SCREEN DANCES TO THE ROOM.<br>TAP ANYTHING. HOLD TO BUILD, LET GO TO DROP.<br>SLIDE TO FILTER &amp; CROSSFADE. SCRATCH THE DECKS.<br>your mic listens (and motion, to know when you turn sideways). nothing is recorded or sent.</p>
   <button id="go">PLUG IN ⚡</button>
   <button id="demo" class="alt">No mic? Play demo beat (silent)</button>
+  <div id="fsh"></div>
   <div id="msg"></div>
 </div>
 <div id="foot">unofficial fan visualizer · tap · hold &amp; let go · slide ↕ filter · slide ↔ crossfade · scratch the decks · grab a board's nose · pinch</div>
@@ -792,9 +798,12 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) keep
 
 const startEl = document.getElementById('start'), msg = document.getElementById('msg');
 
-function begin() { startEl.style.display = 'none'; keepAwake(); requestAnimationFrame(frame); }
+function goFull() { const d = document.documentElement; try { (d.requestFullscreen || d.webkitRequestFullscreen || (() => {})).call(d)?.catch?.(() => {}); } catch (_) {} }
+const isIOS = /iPhone|iPod/.test(navigator.userAgent), standalone = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+if (isIOS && !standalone) { const f = document.getElementById('fsh'); f.innerHTML = 'FULL SCREEN ON iPHONE: tap <b>Share ⬆</b> then <b>Add to Home Screen</b>, then open it from the new icon.'; f.style.display = 'block'; }
+function begin() { goFull(); startEl.style.display = 'none'; keepAwake(); requestAnimationFrame(frame); }
 document.getElementById('go').onclick = async () => {
-  const mp = askMotion();
+  goFull(); const mp = askMotion();
   try { await startMic(); await mp; begin(); }
   catch (e) { msg.textContent = 'Mic not available (' + (e.name || 'blocked') + '). Allow the microphone in Safari, or try the demo.'; }
 };

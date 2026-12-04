@@ -1,0 +1,10 @@
+{
+  "name": "Angel + Dren Visualizer",
+  "short_name": "Angel + Dren",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#04140a",
+  "theme_color": "#04140a"
+}
