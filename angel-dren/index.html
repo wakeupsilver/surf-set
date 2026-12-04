@@ -29,6 +29,7 @@
   #start button.alt.mus{border:2px solid #c77dff;color:#c77dff;font:900 16px Impact,"Arial Black",sans-serif;letter-spacing:1px}
   #loopbtn{position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:5;display:none;border:2px solid #f2f0e688;background:#0b0b08aa;color:#f2f0e6;
     font:900 12px Impact,"Arial Black",sans-serif;letter-spacing:1px;padding:7px 10px;border-radius:0;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+  #updbtn{position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;z-index:6;display:none;border:2px solid #b6ff2e;background:#0b0b08cc;color:#b6ff2e;font:900 12px Impact,"Arial Black",sans-serif;letter-spacing:1px;padding:7px 10px;border-radius:0}
   #loopbtn.on{background:#c77dff;color:#0b0b08;border-color:#c77dff}
   #msg{color:#c77dff;font-size:13px;min-height:18px}
   #foot{position:fixed;left:0;right:0;bottom:calc(6px + env(safe-area-inset-bottom));text-align:center;color:#f2f0e655;font:11px "Courier New",monospace;pointer-events:none}
@@ -45,6 +46,7 @@
   <div id="fsh"></div>
   <div id="msg"></div>
 </div>
+<button id="updbtn">↻ NEW VERSION · TAP</button>
 <button id="loopbtn">♪ PLAY LOOP</button>
 <div id="foot">unofficial fan visualizer · tap · hold &amp; let go · slide ↕ filter · slide ↔ crossfade · scratch the decks · grab a board's nose · pinch</div>
 <script>
@@ -1007,6 +1009,19 @@ document.getElementById('go').onclick = async () => {
   try { await startMic(); await mp; begin(); }
   catch (e) { msg.textContent = 'Mic not available (' + (e.name || 'blocked') + '). Allow the microphone in Safari, or try the demo.'; }
 };
+// ---- self-update: home-screen apps never refresh on their own, so check version.json
+const BUILD = '20261204-153713';
+let newV = null;
+const goNew = () => location.replace(location.pathname + '?v=' + newV);
+document.getElementById('updbtn').onclick = goNew;
+async function checkUpdate() {
+  try {
+    const j = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json();
+    if (j.v && j.v !== BUILD && new URLSearchParams(location.search).get('v') !== j.v) { newV = j.v; if (startEl.style.display !== 'none') goNew(); else document.getElementById('updbtn').style.display = 'block'; }
+  } catch (_) {}
+}
+checkUpdate(); setInterval(checkUpdate, 120000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 // the loop is pre-built (loop.m4a); fetch + decode it as soon as the page opens. Build it on the phone only if that fails.
 const LOOP_LEN = 44 * 4 * 60 / 172;
 function loadLoop() {
