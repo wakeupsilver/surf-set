@@ -475,7 +475,7 @@ function limb(x1, y1, x2, y2, x3, y3, col, w) {
 function drawDJ(o, t) {
   const bob = (o.cheer || 0) * Math.abs(Math.sin(t * 14)) * 16 + beat * 14 + Math.max(0, Math.sin(t * 9.4 + o.phase)) * bands.bass * 12;
   const sway = Math.sin(t * 1.8 + o.phase) * 10 * (0.4 + bands.vol) + Math.sin(t * 4.7 + o.phase) * bands.low * 8;
-  const x = o.x + sway, sh = o.sh + bob, hy = sh - 46;
+  const x = o.x + sway, sh = o.sh + bob, hy = sh - 46; o._x = x; o._sh = sh;
   const hs = Math.sin(t * 2.2 + o.phase) * 9 + bands.bass * 14;
   o.cheer = Math.max(0, (o.cheer || 0) - 0.012);
   const want = ((beat > 0.5 && ((beatCount >> 2) % 2) === o.idx) || o.cheer > 0.1) ? 1 : 0;
@@ -536,47 +536,92 @@ function drawDJ(o, t) {
   // deck arm: hand rides the platter, scratching on the hats
   const sx = x + o.side * 44, sy = sh + 18;
   const pa = plat * (o.side) + Math.sin(t * 13) * bands.high * 1.2;
-  const hx1 = o.deckX + Math.cos(pa) * 16, hy1 = 566 + Math.sin(pa) * 5;
+  const hx1 = o.deckX + (o.side < 0 ? -8 : 8) + Math.cos(pa) * 16, hy1 = 550 + Math.sin(pa) * 4;
   limb(sx, sy, x + o.side * 64, sh + 72, hx1, hy1 - 4, SKIN, 13);
   ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(hx1, hy1 - 4, 7, 0, Math.PI * 2); ctx.fill();
   // other arm: on the mixer, or thrown up when it's her turn to hype
   const sx2 = x - o.side * 44, L = o.lift;
-  const fx = lerp(o.mixX + Math.sin(t * 4 + o.phase) * bands.mid * 8, x - o.side * 46, L), fy = lerp(558, hy - 80, L);
+  const fx = lerp(o.mixX + Math.sin(t * 4 + o.phase) * bands.mid * 8, x - o.side * 46, L), fy = lerp(548, hy - 80, L);
   const ex = lerp(x - o.side * 30, x - o.side * 62, L), ey = lerp(sh + 78, sh - 20, L);
   limb(sx2, sy, ex, ey, fx, fy, SKIN, 13);
   ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(fx, fy, 7, 0, Math.PI * 2); ctx.fill();
   if (L > .3) { ctx.fillRect(fx - 2 - o.side * 2, fy - 16, 4, 12); }
 }
+// lower half, seen under the open desk
+function drawLower(o, t) {
+  const x = o._x, hip = o._sh + 112, BLK = '#0d0b0e';
+  ctx.save(); ctx.beginPath(); ctx.rect(VX0 - 10, 573, VX1 - VX0 + 20, 200); ctx.clip();
+  [-1, 1].forEach(d => { const fx = o.x + d * 15;
+    ctx.strokeStyle = SKIN; ctx.lineWidth = 11; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x + d * 13, hip + 10); ctx.quadraticCurveTo(x + d * 16, (hip + 696) / 2, fx, 694); ctx.stroke(); });
+  if (o.outfit === 'dress') {
+    // fitted midi: hugs the hips, tapers to mid-calf
+    ctx.fillStyle = BLK; ctx.beginPath(); ctx.moveTo(x - 42, hip - 20); ctx.lineTo(x + 42, hip - 20);
+    ctx.quadraticCurveTo(x + 40, hip + 30, x + 30, 666); ctx.lineTo(o.x - 30 + (x - o.x) * .3, 666); ctx.quadraticCurveTo(x - 40, hip + 30, x - 42, hip - 20); ctx.fill();
+    ctx.fillStyle = '#16131a'; [-1, 1].forEach(d => { ctx.beginPath(); ctx.ellipse(o.x + d * 15, 699, 11, 4, 0, 0, Math.PI * 2); ctx.fill(); });
+  } else {
+    // short skirt with a little flounce
+    ctx.fillStyle = BLK; ctx.beginPath(); ctx.moveTo(x - 42, hip - 20); ctx.lineTo(x + 42, hip - 20); ctx.lineTo(x + 44, 612);
+    for (let i = 0; i <= 8; i++) ctx.lineTo(x + 44 - i * 11, 612 + (i % 2) * 5);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(220,235,255,0.55)'; ctx.lineWidth = 1.5; [-1, 1].forEach(d => { ctx.beginPath(); ctx.ellipse(o.x + d * 15, 698, 11, 4, 0, 0, Math.PI * 2); ctx.stroke(); });
+  }
+  ctx.restore();
+}
 function drawBooth(t, k) {
   const hz = mixC(k, 'haze');
-  ctx.fillStyle = '#18181c'; ctx.fillRect(48, 556, 304, 18);
+  // white standing desk: thin legs, a green glow on one
+  ctx.fillStyle = '#d6dfe3'; ctx.fillRect(54, 574, 8, 126); ctx.fillRect(338, 574, 8, 126);
+  ctx.fillRect(40, 698, 36, 4); ctx.fillRect(324, 698, 36, 4);
+  ctx.globalCompositeOperation = 'lighter';
+  const gg = ctx.createRadialGradient(342, 640, 2, 342, 640, 40); gg.addColorStop(0, `rgba(90,255,120,${.35 + bands.low * .4})`); gg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = gg; ctx.fillRect(300, 590, 84, 100);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#eef3f5'; ctx.fillRect(28, 560, 344, 11);
+  ctx.save(); ctx.shadowColor = '#3df5d8'; ctx.shadowBlur = 14; ctx.fillStyle = `rgba(80,255,225,${.55 + bands.bass * .4})`; ctx.fillRect(28, 569, 344, 4); ctx.restore();
+  // cables: a tangle on the desk, some draping off the left
+  ctx.strokeStyle = '#050507'; ctx.lineWidth = 1.6;
+  for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.moveTo(200 + (i - 3) * 9, 560); ctx.bezierCurveTo(150 - i * 8, 566 - i, 90 + i * 6, 562, 40 + i * 3, 566 + (i % 3)); ctx.stroke(); }
+  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(34 + i * 4, 566); ctx.quadraticCurveTo(24 + i * 3, 610, 30 + i * 5, 690); ctx.stroke(); }
+  // mic lying on the desk
+  ctx.save(); ctx.translate(48, 553); ctx.rotate(-.15); ctx.fillStyle = '#1b1b20'; ctx.fillRect(4, -2.5, 22, 5); ctx.restore();
+  ctx.fillStyle = '#c3c9ce'; ctx.beginPath(); ctx.arc(48, 553, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#7d848a'; ctx.lineWidth = .8; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(43, 553 + i * 2.5); ctx.lineTo(53, 553 + i * 2.5); ctx.stroke(); }
+  // two players
   [112, 288].forEach((dx, i) => {
-    ctx.fillStyle = '#0c0c0e'; ctx.fillRect(dx - 52, 546, 104, 26);
-    ctx.fillStyle = '#2a2a30'; ctx.beginPath(); ctx.ellipse(dx, 560, 40, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#121216'; ctx.fillRect(dx - 50, 534, 100, 26);
+    ctx.fillStyle = '#23232a'; ctx.fillRect(dx - 50, 534, 100, 3);
+    const jx = dx + (i ? 8 : -8);
+    ctx.fillStyle = '#2c2c33'; ctx.beginPath(); ctx.ellipse(jx, 546, 31, 8.5, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = rgb(hz, .5 + bands.bass * .5); ctx.lineWidth = 2; ctx.stroke();
     const a = plat * (i ? 1 : -1);
-    ctx.strokeStyle = '#e8e8e8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(dx, 560); ctx.lineTo(dx + Math.cos(a) * 36, 560 + Math.sin(a) * 10.5); ctx.stroke();
-    ctx.fillStyle = '#888'; ctx.beginPath(); ctx.ellipse(dx, 560, 5, 2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#e8e8e8'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(jx, 546); ctx.lineTo(jx + Math.cos(a) * 27, 546 + Math.sin(a) * 7.5); ctx.stroke();
+    ctx.fillStyle = '#999'; ctx.beginPath(); ctx.ellipse(jx, 546, 4, 1.6, 0, 0, Math.PI * 2); ctx.fill();
+    const sx = i ? dx - 46 : dx + 28; ctx.fillStyle = `rgba(61,245,200,${.55 + bands.high * .4})`; ctx.fillRect(sx, 538, 18, 7);
+    ctx.fillStyle = '#3cff6a'; ctx.beginPath(); ctx.arc(i ? dx + 42 : dx - 42, 555, 2.2, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffb02e'; ctx.beginPath(); ctx.arc(i ? dx + 35 : dx - 35, 555, 2.2, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(61,245,200,.5)'; ctx.fillRect(dx - 16, 557, 32, 1.5);
   });
-  ctx.fillStyle = '#0c0c0e'; ctx.fillRect(166, 540, 68, 32);
+  // 4-channel mixer: knob rows, meters, channel faders
+  ctx.fillStyle = '#16161b'; ctx.fillRect(164, 530, 72, 30); ctx.fillStyle = '#25252c'; ctx.fillRect(164, 530, 72, 3);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 3; r++) { ctx.fillStyle = '#a7adb5'; ctx.beginPath(); ctx.arc(172 + c * 16, 537 + r * 5, 1.9, 0, 7); ctx.fill(); }
   ['bass', 'low', 'mid', 'high'].forEach((b, i) => {
-    const h = 4 + bands[b] * 22;
-    for (let y = 0; y < h; y += 3) { ctx.fillStyle = y > 18 ? '#ff2e2e' : y > 12 ? '#ffd43b' : '#3cff6a'; ctx.fillRect(172 + i * 16, 568 - y, 8, 2); }
+    const h = 2 + bands[b] * 10;
+    for (let y = 0; y < h; y += 2) { ctx.fillStyle = y > 9 ? '#ff2e2e' : y > 6 ? '#ffd43b' : '#3cff6a'; ctx.fillRect(177 + i * 16, 553 - y, 3, 1.4); }
+    ctx.fillStyle = '#3a3a42'; ctx.fillRect(168 + i * 16, 547, 2, 9);
+    ctx.fillStyle = '#e8e8e8'; ctx.fillRect(166.5 + i * 16, 552 - bands[b] * 5, 5, 2.5);
   });
-  // front panel + stickers
-  ctx.fillStyle = '#0e0e10'; ctx.fillRect(48, 572, 304, 76);
-  ctx.save(); ctx.translate(200, 606); ctx.rotate(-.04);
+  // ransom-note stickers along the desk's front edge
+  ctx.save(); ctx.translate(200, 566); ctx.rotate(-.02); ctx.scale(.55, .55);
   ctx.font = '900 20px Impact,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const word = 'ANGEL + DREN'; let x = -word.length * 8;
+  const word = 'ANGEL + DREN'; let wx = -word.length * 8;
   [...word].forEach((ch, i) => {
     if (ch !== ' ') { const p = ['#b6ff2e', '#c77dff', '#3df5c8', '#f2f0e6'][(i + (beatCount >> 2)) % 4];
-      ctx.save(); ctx.translate(x, Math.sin(i * 2.1) * 2 - (i % 2) * beat * 3); ctx.rotate(((i * 37) % 11 - 5) / 40);
+      ctx.save(); ctx.translate(wx, Math.sin(i * 2.1) * 2 - (i % 2) * beat * 3); ctx.rotate(((i * 37) % 11 - 5) / 40);
       ctx.fillStyle = p; ctx.fillRect(-8, -12, 16, 24); ctx.fillStyle = '#0b0b08'; ctx.fillText(ch, 0, 1); ctx.restore(); }
-    x += 16;
+    wx += 16;
   });
   ctx.restore();
-  ctx.strokeStyle = '#050505'; ctx.lineWidth = 2;
-  for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.moveTo(70 + i * 60, 648); ctx.bezierCurveTo(60 + i * 60, 680, 100 + i * 55, 690, 80 + i * 62, 720); ctx.stroke(); }
 }
 function drawDJs(t, k) {
   const dt = Math.min(.05, t - lastT); lastT = t;
@@ -584,11 +629,11 @@ function drawDJs(t, k) {
   const fx = Math.abs(xf);
   if (fx > 0.05) { const f = DJS[xf < 0 ? 0 : 1]; ctx.globalCompositeOperation = 'lighter';
     beam(f.x, 90, 0, 520, 0.16, 'rgba(255,250,235,A)', fx * 0.45); ctx.globalCompositeOperation = 'source-over'; }
-  DJS.forEach(o => drawDJ(o, t));
+  DJS.forEach(o => { drawDJ(o, t); drawLower(o, t); });
   if (fx > 0.05) { const o = DJS[xf < 0 ? 1 : 0]; ctx.fillStyle = `rgba(0,0,0,${fx * 0.6})`; ctx.fillRect(o.x - 62, o.sh - 90, 124, 200); }
   drawBooth(t, k);
-  ctx.fillStyle = '#2a2a30'; ctx.fillRect(168, 578, 64, 5);
-  ctx.fillStyle = fx > .05 ? '#f2f0e6' : '#888'; ctx.fillRect(196 + xf * 28, 574, 8, 13);
+  ctx.fillStyle = '#3a3a42'; ctx.fillRect(176, 557, 48, 2);
+  ctx.fillStyle = fx > .05 ? '#f2f0e6' : '#9aa0a8'; ctx.fillRect(197 + xf * 20, 554.5, 6, 6);
 }
 
 function drawCrowd(t) {
