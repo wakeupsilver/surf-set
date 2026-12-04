@@ -24,12 +24,12 @@
 <canvas id="c"></canvas>
 <div id="start">
   <h1>ANGEL <span>+ DREN</span></h1>
-  <p>TWINS FROM THE BRONX ON THE DECKS.<br>THE STAGE ON YOUR SCREEN DANCES TO THE ROOM.<br>your mic listens. nothing is recorded or sent.</p>
+  <p>TWINS FROM THE BRONX ON THE DECKS.<br>THE STAGE ON YOUR SCREEN DANCES TO THE ROOM.<br>TAP ANYTHING. DRAG TO PAINT.<br>your mic listens. nothing is recorded or sent.</p>
   <button id="go">PLUG IN ⚡</button>
   <button id="demo" class="alt">No mic? Play demo beat (silent)</button>
   <div id="msg"></div>
 </div>
-<div id="foot">unofficial fan visualizer · tap the screen to go kaleidoscope</div>
+<div id="foot">unofficial fan visualizer · tap the twins, boards, sign or decks · drag to paint · tap fast to hype</div>
 <script>
 (() => {
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
@@ -125,14 +125,15 @@ const boards = [
   { x: 135, y: 430, w: 92, h: 270, c1: '#7fd6c4', c2: '#eef2f0', band: 'low' },
   { x: 265, y: 430, w: 92, h: 270, c1: '#f3dfe8', c2: '#ffc93a', band: 'mid' },
 ];
-boards.forEach(b => { b.hop = 0; b.v = 0; });
+boards.forEach(b => { b.hop = 0; b.v = 0; b.spin = 0; });
 
 function drawBoard(b, t, k) {
   const e = bands[b.band];
   b.v += (e * 40 - b.hop) * 0.25; b.v *= 0.7; b.hop += b.v; // springy hop
   const rot = Math.sin(t * 1.3 + b.x) * 0.08 + (e - .2) * 0.35 * Math.sin(t * 6 + b.x) + beat * 0.15 * Math.sin(b.x);
   ctx.save();
-  ctx.translate(b.x, b.y - b.hop + b.h / 2); ctx.rotate(rot); ctx.translate(0, -b.h / 2);
+  const sp = b.spin > 0 ? (1 - b.spin) : 0; b.spin = Math.max(0, b.spin - 0.025);
+  ctx.translate(b.x, b.y - b.hop + b.h / 2 - Math.sin(sp * Math.PI) * 60); ctx.rotate(rot + (1 - Math.pow(1 - sp, 3)) * Math.PI * 2 * (b.spin > 0 ? 1 : 0)); ctx.translate(0, -b.h / 2);
   const sc = 1 + e * 0.05; ctx.scale(sc, sc);
   ctx.shadowColor = rgb(mixC(k, 'haze'), 0.9); ctx.shadowBlur = 10 + e * 40;
   boardPath(b.w, b.h); ctx.fillStyle = b.c1; ctx.fill();
@@ -165,11 +166,11 @@ function drawSign(t) {
   ctx.textBaseline = 'middle';
   let total = 0; const widths = [...SIGN].map(ch => { const w = ctx.measureText(ch).width + 1.5; total += w; return w; });
   let x = 200 - total / 2;
-  const glow = 0.5 + bands.vol * 0.8 + beat * 0.6;
+  const glow = 0.5 + bands.vol * 0.8 + beat * 0.6 + signFlash * 1.2;
   // dark backing plate, like the real sign
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x - 10, 160, total + 20, 44);
   [...SIGN].forEach((ch, i) => {
-    const hue = (i * 28 + t * 60 + beat * 40) % 360;
+    const hue = (i * 28 + t * (60 + signFlash * 900) + beat * 40) % 360;
     const flick = Math.random() < 0.004 ? 0.3 : 1; // the odd neon flicker
     ctx.globalAlpha = flick;
     ctx.shadowColor = `hsl(${hue},100%,60%)`; ctx.shadowBlur = 8 + glow * 22;
@@ -181,6 +182,7 @@ function drawSign(t) {
   });
   ctx.globalAlpha = 1;
   ctx.restore();
+  signFlash *= 0.97;
 }
 
 // jungle fronds creeping in from the edges, swaying on the bass
@@ -320,11 +322,12 @@ function limb(x1, y1, x2, y2, x3, y3, col, w) {
   ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.stroke();
 }
 function drawDJ(o, t) {
-  const bob = beat * 14 + Math.max(0, Math.sin(t * 9.4 + o.phase)) * bands.bass * 12;
+  const bob = (o.cheer || 0) * Math.abs(Math.sin(t * 14)) * 16 + beat * 14 + Math.max(0, Math.sin(t * 9.4 + o.phase)) * bands.bass * 12;
   const sway = Math.sin(t * 1.8 + o.phase) * 10 * (0.4 + bands.vol) + Math.sin(t * 4.7 + o.phase) * bands.low * 8;
   const x = o.x + sway, sh = o.sh + bob, hy = sh - 46;
   const hs = Math.sin(t * 2.2 + o.phase) * 9 + bands.bass * 14;
-  const want = (beat > 0.5 && ((beatCount >> 2) % 2) === o.idx) ? 1 : 0;
+  o.cheer = Math.max(0, (o.cheer || 0) - 0.012);
+  const want = ((beat > 0.5 && ((beatCount >> 2) % 2) === o.idx) || o.cheer > 0.1) ? 1 : 0;
   o.lift += (want - o.lift) * (want ? 0.35 : 0.05);
   // long wavy hair behind
   ctx.fillStyle = HAIR; ctx.beginPath();
@@ -412,7 +415,7 @@ function drawBooth(t, k) {
 }
 function drawDJs(t, k) {
   const dt = Math.min(.05, t - lastT); lastT = t;
-  plat += dt * (3.5 + bands.high * 5);
+  plat += dt * (3.5 + bands.high * 5 - rewind * 40); rewind *= 0.95;
   DJS.forEach(o => drawDJ(o, t));
   drawBooth(t, k);
 }
@@ -442,10 +445,11 @@ function drawFloor(t, k) {
     const ang = Math.PI + Math.sin(t * (0.9 + i * .1) + i) * .35;
     beam(x, 715, ang, 520, 0.05, `hsla(${hue},100%,60%,A)`, 0.1 + e * 0.45 + beat * 0.15);
   });
-  if (beat > 0.4) {
+  laserBoost *= 0.97; const lb = Math.max(beat, laserBoost);
+  if (lb > 0.4) {
     for (let i = 0; i < 9; i++) {
       const a = Math.PI + (i - 4) * 0.16 + Math.sin(t * 2) * .2;
-      ctx.strokeStyle = i % 2 ? `rgba(182,255,46,${beat * .8})` : `rgba(199,125,255,${beat * .8})`; ctx.lineWidth = 1.5;
+      ctx.strokeStyle = i % 2 ? `rgba(182,255,46,${lb * .8})` : `rgba(199,125,255,${lb * .8})`; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(200, 712); ctx.lineTo(200 + Math.sin(a) * 700, 712 + Math.cos(a) * 700); ctx.stroke();
     }
   }
@@ -530,7 +534,65 @@ function postFX(t) {
   ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
 }
 
-cv.addEventListener('pointerdown', () => { palette ^= 1; flipT = 1; kal = 1; });
+
+// ---- touch: every part of the stage reacts differently ----
+const ripples = [], trail = [];
+let hype = 0, hypeFlash = 0, signFlash = 0, rewind = 0, laserBoost = 0, down = false;
+const toV = e => [(e.clientX - ox) / s, (e.clientY - oy) / s];
+function burst(x, y, n, hue) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 3; flies.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, h: hue ?? Math.random() * 360 }); } }
+cv.addEventListener('pointerdown', e => {
+  down = true; const [x, y] = toV(e);
+  ripples.push({ x, y, r: 0, life: 1, h: (HUE + Math.random() * 120) % 360 });
+  burst(x, y, 14);
+  hype = Math.min(1, hype + 0.09);
+  if (y > 155 && y < 210) { signFlash = 1; }                                        // neon sign: rainbow chase
+  else if (y > 536 && y < 650 && x > 40 && x < 360) { rewind = 1; laserBoost = 1; }  // decks: rewind + laser show
+  else {
+    const dj = DJS.find(o => Math.abs(x - o.x) < 48 && y > 370 && y < 540);
+    if (dj) { dj.cheer = 1; burst(dj.x, dj.sh - 60, 30, 300); }                        // a twin: hands up
+    else {
+      const b = [...boards].reverse().find(b => Math.abs(x - b.x) < b.w / 2 && Math.abs(y - b.y) < b.h / 2);
+      if (b) { b.spin = 1; }                                                            // a board: 360 spin
+      else { palette ^= 1; }                                                            // anywhere else: flip the colours
+    }
+  }
+  if (hype >= 1) { hype = 0; hypeFlash = 1; kal = 1; laserBoost = 1; burst(200, 400, 80); }
+});
+cv.addEventListener('pointermove', e => { if (!down) return; const [x, y] = toV(e); trail.push({ x, y, life: 1, h: (performance.now() / 8) % 360 }); if (trail.length > 120) trail.shift(); });
+addEventListener('pointerup', () => down = false); addEventListener('pointercancel', () => down = false);
+function drawTouch(t) {
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = ripples.length - 1; i >= 0; i--) { const r = ripples[i]; r.r += 6; r.life -= .03;
+    if (r.life <= 0) { ripples.splice(i, 1); continue; }
+    ctx.strokeStyle = `hsla(${r.h},100%,65%,${r.life})`; ctx.lineWidth = 3 * r.life + 1;
+    ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, 6.28); ctx.stroke();
+    ctx.beginPath(); ctx.arc(r.x, r.y, r.r * .6, 0, 6.28); ctx.stroke(); }
+  // neon finger-painting
+  ctx.lineCap = 'round';
+  for (let i = 1; i < trail.length; i++) { const a = trail[i - 1], b = trail[i]; b.life -= .012;
+    if (b.life <= 0 || Math.hypot(a.x - b.x, a.y - b.y) > 60) continue;
+    ctx.strokeStyle = `hsla(${b.h},100%,60%,${b.life})`; ctx.lineWidth = 10 * b.life + 2; ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  ctx.shadowBlur = 0;
+  while (trail.length && trail[0].life <= 0) trail.shift();
+  ctx.globalCompositeOperation = 'source-over';
+  // hype meter
+  hype = Math.max(0, hype - 0.0025);
+  if (hype > 0.02) {
+    ctx.fillStyle = '#ffffff22'; ctx.fillRect(100, 752, 200, 6);
+    ctx.fillStyle = `hsl(${(t * 200) % 360},100%,60%)`; ctx.fillRect(100, 752, 200 * hype, 6);
+    ctx.font = 'bold 11px "Courier New",monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#f2f0e6cc';
+    ctx.fillText('TAP FAST · HYPE ' + Math.round(hype * 100) + '%', 200, 745); ctx.textAlign = 'start';
+  }
+  if (hypeFlash > 0.02) {
+    ctx.save(); ctx.translate(200, 300); const sc = 1 + (1 - hypeFlash) * .6; ctx.scale(sc, sc); ctx.rotate(Math.sin(t * 20) * .05);
+    ctx.globalAlpha = hypeFlash; ctx.font = '900 54px Impact,sans-serif'; ctx.textAlign = 'center';
+    ctx.lineWidth = 6; ctx.strokeStyle = '#0b0b08'; ctx.fillStyle = `hsl(${(t * 400) % 360},100%,60%)`;
+    ctx.strokeText('ANGEL', 0, -10); ctx.fillText('ANGEL', 0, -10); ctx.strokeText('+ DREN', 0, 48); ctx.fillText('+ DREN', 0, 48);
+    ctx.restore(); hypeFlash *= 0.97;
+  }
+}
+
 
 function frame(ms) {
   const t = ms / 1000;
@@ -580,6 +642,7 @@ function frame(ms) {
   drawJungle(t, true);
   drawFlies(t);
   postFX(t);
+  drawTouch(t);
 
   // xerox grain + scanlines + glitch slices on the hits
   ctx.setTransform(1, 0, 0, 1, 0, 0);
