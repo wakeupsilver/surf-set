@@ -899,14 +899,15 @@ function camTick(t) {
   const cx = (VX0 + VX1) / 2, cy = (VY0 + VY1) / 2;
   const fx = 200 + Math.sin(t * .23) * 55 + Math.sin(t * .11 + 1) * 20;
   const fy = 440 + Math.sin(t * .17 + 2) * 65 + Math.sin(t * .07) * 15;
-  const fz = 1.32 + Math.sin(t * .13) * .22 + Math.sin(t * .31 + 1) * .07;
+  let fz = 1.32 + Math.sin(t * .13) * .22 + Math.sin(t * .31 + 1) * .07;
+  if (!WIDE) fz = 1 + (fz - 1.03) * .25;  // upright phones: ~20-25% wider on average
   // big moments ease out to the whole room
   wideK += (((kal > 0.5 || dropFlash > 0.5 || hypeFlash > 0.5) ? 1 : 0) - wideK) * .05;
   const tx = lerp(fx, cx, wideK), ty = lerp(fy, cy, wideK), tz = lerp(fz, 1.05, wideK);
   // now and then: a quick punch-in on a face or the decks, ~1.5 s, then back to the two-shot
   if (beatCount > 0 && beatCount % 16 === 8 && beatCount !== punchAt && wideK < .1) {
     punchAt = beatCount;
-    if (Math.random() < .65) { const [f, z] = PUNCH[Math.floor(Math.random() * PUNCH.length)]; punchF = f; punchZ = z; punchUntil = t + 1.5; }
+    if (Math.random() < .65) { const [f, z] = PUNCH[Math.floor(Math.random() * PUNCH.length)]; punchF = f; punchZ = WIDE ? z : z * .75; punchUntil = t + 1.5; }
   }
   const punching = t < punchUntil;
   const ease = punching ? .12 : .08;
@@ -923,6 +924,9 @@ function camTick(t) {
     const clx = Math.min(Math.max(cam.x, BB[2] + M - hw), BB[0] - M + hw), cly = Math.min(Math.max(cam.y, BB[3] + M - hh), BB[1] - M + hh);
     cam.x += (clx - cam.x) * .15; cam.y += (cly - cam.y) * .15;
   }
+  // upright: never pan past the edge of the drawn room
+  if (!WIDE) { const hw = vw / 2 / cam.z, hh = vh / 2 / cam.z;
+    cam.x = Math.min(Math.max(cam.x, VX0 + hw), VX1 - hw); cam.y = Math.min(Math.max(cam.y, VY0 + hh), VY1 - hh); }
   const hand = 1 + bands.vol * .7;
   cam.hx = (Math.sin(t * 1.1) * 4 + Math.sin(t * 2.9 + 1) * 1.8 + Math.sin(t * 5.3) * .6) * hand;
   cam.hy = (Math.sin(t * 1.4 + 2) * 3 + Math.sin(t * 3.3) * 1.4) * hand + beat * 3;
@@ -1029,7 +1033,7 @@ document.getElementById('go').onclick = async () => {
   catch (e) { msg.textContent = 'Mic not available (' + (e.name || 'blocked') + '). Allow the microphone in Safari, or try the demo.'; }
 };
 // ---- self-update: home-screen apps never refresh on their own, so check version.json
-const BUILD = '20261204-153920';
+const BUILD = '20261207-165013';
 let newV = null;
 const goNew = () => location.replace(location.pathname + '?v=' + newV);
 document.getElementById('updbtn').onclick = goNew;
