@@ -177,6 +177,40 @@ function renderLoop() {
   }
   return oc.startRendering();
 }
+// ---- scratching the loop: grains of the track follow the finger; tap = spin-back ----
+let revBuf = null, loopT0 = 0, scratchPos = 0, scrGain = null, lastScr = 0;
+const loopPos = () => (((actx.currentTime - loopT0) % LOOP_LEN) + LOOP_LEN) % LOOP_LEN;
+function needRev() {
+  if (revBuf || !loopBuf) return;
+  const n = loopBuf.length, a = loopBuf.getChannelData(0); revBuf = actx.createBuffer(1, n, loopBuf.sampleRate);
+  const b = revBuf.getChannelData(0); for (let i = 0; i < n; i++) b[i] = a[n - 1 - i];
+}
+function scrOut() { if (!scrGain) { scrGain = actx.createGain(); scrGain.gain.value = 1; scrGain.connect(actx.destination); scrGain.connect(an); } return scrGain; }
+function scratchBegin() {
+  if (!musicOn) return; needRev(); scratchPos = loopPos(); lastScr = performance.now();
+  loopGain.gain.setTargetAtTime(.3, actx.currentTime, .03);
+}
+function scratchGrain(dx) {
+  if (!musicOn || !revBuf) return;
+  const now = performance.now(), dt = Math.max(8, now - lastScr); lastScr = now;
+  const sec = dx * 0.006, from = scratchPos; scratchPos = (scratchPos + sec + LOOP_LEN) % LOOP_LEN;
+  const rate = Math.min(3, Math.max(.25, Math.abs(sec) / (dt / 1000)));
+  const fwd = dx > 0, src = actx.createBufferSource(); src.buffer = fwd ? loopBuf : revBuf; src.playbackRate.value = rate;
+  const g = actx.createGain(), t = actx.currentTime, d = Math.min(.12, dt / 1000 * 1.5 + .025);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.95, t + .006); g.gain.setValueAtTime(.95, t + d - .012); g.gain.linearRampToValueAtTime(0, t + d);
+  src.connect(g); g.connect(scrOut());
+  const off = fwd ? from : LOOP_LEN - from;
+  src.start(t, Math.max(0, Math.min(loopBuf.duration - .3, off))); src.stop(t + d + .02);
+}
+function scratchEnd() { if (musicOn && loopGain) loopGain.gain.setTargetAtTime(.9, actx.currentTime, .08); }
+function spinback() {
+  if (!musicOn || !loopBuf) return; needRev();
+  const t = actx.currentTime, src = actx.createBufferSource(), g = actx.createGain();
+  src.buffer = revBuf; src.playbackRate.setValueAtTime(2.6, t); src.playbackRate.exponentialRampToValueAtTime(.06, t + .75);
+  g.gain.setValueAtTime(.95, t); g.gain.setValueAtTime(.95, t + .55); g.gain.linearRampToValueAtTime(0, t + .78);
+  src.connect(g); g.connect(scrOut()); src.start(t, Math.max(0, LOOP_LEN - loopPos())); src.stop(t + .8);
+  loopGain.gain.setTargetAtTime(.05, t, .02); loopGain.gain.setTargetAtTime(.9, t + .8, .12);
+}
 let starting = false;
 async function musicStart() {
   if (starting || musicOn) return; starting = true;
@@ -191,7 +225,7 @@ async function musicStart() {
   hpF = actx.createBiquadFilter(); hpF.type = 'highpass'; hpF.frequency.value = 20; hpF.Q.value = 2.5;
   lpF = actx.createBiquadFilter(); lpF.type = 'lowpass'; lpF.frequency.value = 20000; lpF.Q.value = 2.5;
   loopNode.connect(hpF); hpF.connect(lpF); lpF.connect(loopGain); loopGain.connect(actx.destination); loopGain.connect(an);
-  loopNode.start(); musicOn = true; mode = 'mic'; starting = false;
+  loopNode.start(); loopT0 = actx.currentTime; musicOn = true; mode = 'mic'; starting = false;
   loopBtn.textContent = '♪ LOOP ON · TAP FOR ROOM'; loopBtn.classList.add('on');
 }
 function musicStop() {
@@ -793,8 +827,9 @@ cv.addEventListener('pointermove', e => {
     const k = p.target.kind;
     G.mode = k === 'deck' ? 'scratch' : k === 'board' ? 'grab' : Math.abs(tx) > Math.abs(ty) ? 'xfade' : 'filter';
     if (G.mode === 'grab') G.b = p.target.b;
+    if (G.mode === 'scratch') scratchBegin();
   }
-  if (G.mode === 'scratch') { plat += dx * 0.06; rewind = 0; laserBoost = Math.max(laserBoost, .8); laserAng = Math.max(-1, Math.min(1, (x - 200) / 160)); say('SCRATCH'); }
+  if (G.mode === 'scratch') { scratchGrain(dx); plat += dx * 0.06; rewind = 0; laserBoost = Math.max(laserBoost, .8); laserAng = Math.max(-1, Math.min(1, (x - 200) / 160)); say('SCRATCH'); }
   else if (G.mode === 'grab') { G.b.ox = x - p.x0; G.b.oy = y - p.y0; G.b.fv = dx; say('SURF IT'); }
   else if (G.mode === 'xfade') { xf = Math.max(-1, Math.min(1, xf + dx / 110)); say(xf < -.2 ? '◀ LEFT TWIN' : xf > .2 ? 'RIGHT TWIN ▶' : 'CROSSFADE'); }
   else if (G.mode === 'filter') { filt = Math.max(-1, Math.min(1, filt - dy / 150)); say(filt >= 0 ? 'HIGH-PASS ▲ ' + Math.round(filt * 100) + '%' : 'LOW-PASS ▼ ' + Math.round(-filt * 100) + '%'); }
@@ -803,6 +838,7 @@ function endPointer(e) {
   const p = P.get(e.pointerId); if (!p) return; P.delete(e.pointerId);
   if (G.mode === 'pinch') { if (!P.size) G.mode = null; return; }
   const dur = performance.now() - p.t0;
+  if (G.mode === 'scratch') scratchEnd();
   if (G.mode === 'hold') { if (build > .2) drop(); }
   else if (G.mode === 'grab' && G.b) { G.b.spin = 1; G.b.spinDir = Math.sign(G.b.fv || 1); burst(p.x, p.y, 16, 140); }
   else if (!G.mode && dur < 400) tap(p.x, p.y, p.target);
@@ -817,7 +853,7 @@ function tap(x, y, tg) {
   hype = Math.min(1, hype + 0.09);
   const now = performance.now();
   if (tg.kind === 'sign') { signFlash = 1; }
-  else if (tg.kind === 'deck') { rewind = 1; laserBoost = 1; say('REWIND!'); }
+  else if (tg.kind === 'deck') { rewind = 1; laserBoost = 1; spinback(); say('REWIND!'); }
   else if (tg.kind === 'dj') { tg.dj.cheer = 1; burst(tg.dj.x, tg.dj.sh - 60, 30, 300); }
   else if (tg.kind === 'board') { tg.b.spin = 1; tg.b.spinDir = 1; }
   else if (now - lastTapT < 320) { palette ^= 1; say('FLIP'); }
@@ -1033,7 +1069,7 @@ document.getElementById('go').onclick = async () => {
   catch (e) { msg.textContent = 'Mic not available (' + (e.name || 'blocked') + '). Allow the microphone in Safari, or try the demo.'; }
 };
 // ---- self-update: home-screen apps never refresh on their own, so check version.json
-const BUILD = '20261207-165013';
+const BUILD = '20261207-165148';
 let newV = null;
 const goNew = () => location.replace(location.pathname + '?v=' + newV);
 document.getElementById('updbtn').onclick = goNew;
